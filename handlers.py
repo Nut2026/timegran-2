@@ -74,6 +74,7 @@ async def record_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "activity": activity,
             "details": details,
             "full_message": text,
+            "message_id": update.message.message_id,
             "timestamp": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
         }
     )

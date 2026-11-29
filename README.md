@@ -2,6 +2,7 @@
 meet another Telegram schedule time-tracker granny bot
 
 ### what's it used for?
+nagging how much time you've spent within your healthy budget - on a daily basis
 
 ### and how's it used?
 #### commands:
