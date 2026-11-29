@@ -8,3 +8,4 @@ __pycache__/
 *.pyd
 
 activity_and_details.json
+config.json
