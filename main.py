@@ -10,7 +10,7 @@ from telegram.ext import (
 )
 
 from commands import start, online, unreact
-from handlers import record_activity
+from handlers import record_activity, record_end
 
 load_dotenv()
 
@@ -46,6 +46,9 @@ def main():
         CommandHandler("unreact", unreact, filters=authorised_group_filter)
     )
 
+    application.add_handler(
+        MessageHandler(authorised_group_filter, record_end)
+    )
     application.add_handler(
         MessageHandler(authorised_group_filter, record_activity)
     )

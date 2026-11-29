@@ -13,6 +13,10 @@ ENTRY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+END_PATTERN = re.compile(r"^END \(.+\)$")
+
+TIME_FORMAT = "%d/%m/%Y %H:%M:%S"
+
 
 def load_data():
     """Read saved activities and details, creating the JSON file if needed."""
@@ -44,8 +48,27 @@ def get_chat_data(data, chat_id):
     return data[chat_id]
 
 
+def format_duration(start_time, end_time):
+    """
+    Calculate the time between two saved timestamps, taking only hours and minutes.
+    Seconds are ignored. 19:49:59 is taken as 1949 hour.
+    """
+    start = datetime.strptime(start_time, TIME_FORMAT)
+    end = datetime.strptime(end_time, TIME_FORMAT)
+
+    total_minutes = int((end - start).total_seconds() // 60)
+
+    hours = total_minutes // 60
+    minutes = total_minutes % 60
+
+    if hours == 0:
+        return f"{minutes}min"
+
+    return f"{hours}h {minutes}min"
+
+
 async def record_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Detect and save an activity, its details, full message, and timestamp."""
+    """Detect and save an activity, its details, full message, and start time."""
     if not update.message or not update.message.text:
         return
 
@@ -75,10 +98,45 @@ async def record_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "details": details,
             "full_message": text,
             "message_id": update.message.message_id,
-            "timestamp": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+            "start_time": datetime.now().strftime(TIME_FORMAT),
         }
     )
 
     save_data(data)
 
     await update.message.set_reaction("⚡")
+
+
+async def record_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Detect a reply formatted as 'END (any_value)' and save the end time and duration."""
+    if not update.message or not update.message.text:
+        return
+
+    text = update.message.text.strip()
+
+    if not END_PATTERN.match(text):
+        return
+
+    target_message = update.message.reply_to_message
+
+    if target_message is None:
+        return
+
+    data = load_data()
+    chat_data = get_chat_data(data, update.effective_chat.id)
+
+    for entry in chat_data["entries"]:
+        if entry.get("message_id") != target_message.message_id:
+            continue
+
+        if "end_time" in entry:
+            return
+
+        end_time = datetime.now().strftime(TIME_FORMAT)
+        entry["end_time"] = end_time
+        entry["duration"] = format_duration(entry["start_time"], end_time)
+
+        save_data(data)
+        await update.message.set_reaction("⚡")
+
+        return
