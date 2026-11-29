@@ -12,7 +12,7 @@ from telegram.ext import (
     filters,
 )
 
-from commands import start, online
+from commands import start, online, unreact
 
 load_dotenv()
 
@@ -119,14 +119,13 @@ def main():
     application.add_handler(
         CommandHandler("online", online, filters=authorised_group_filter)
     )
+    application.add_handler(
+        CommandHandler("unreact", unreact, filters=authorised_group_filter)
+    )
 
     application.add_handler(
         MessageHandler(authorised_group_filter, handle_entry)
     )
-
-    # this line is capable of tracking messages sent in the last 24 hours
-    # leaving it here as a note for a future command
-    # application.run_polling(allowed_updates=Update.ALL_TYPES)
 
     application.run_polling(
         allowed_updates=Update.ALL_TYPES,
