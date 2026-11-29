@@ -2,6 +2,7 @@ import json
 import os
 import re
 
+from datetime import datetime
 from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import (
@@ -62,7 +63,7 @@ def get_chat_data(data, chat_id):
 
 
 async def handle_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Detect and save an activity and its details from an authorised chat."""
+    """Detect and save an activity, its details, full message, and timestamp."""
     if not update.message or not update.message.text:
         return
 
@@ -91,6 +92,7 @@ async def handle_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "activity": activity,
             "details": details,
             "full_message": text,
+            "timestamp": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
         }
     )
 
