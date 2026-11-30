@@ -1,6 +1,5 @@
 import json
 import re
-from bisect import insort_left
 from datetime import datetime
 
 from telegram import Update
@@ -10,6 +9,7 @@ DATA_FILE = "activity_and_details.json"
 CONFIG_FILE = "config.json"
 
 TIME_FORMAT = "%d/%m/%Y %H:%M:%S"
+KNOWN_TIME_FORMAT = "%d/%m/%Y %H:%M"
 
 SUMMARY_HEADER_PATTERN = re.compile(
     r"Summary so far\s*\(",
@@ -68,7 +68,10 @@ def format_duration(duration):
 
 def format_clock(timestamp):
     """Format a stored timestamp as a four-digit clock time."""
-    time = datetime.strptime(timestamp, TIME_FORMAT)
+    time = datetime.strptime(
+        timestamp[:16],
+        KNOWN_TIME_FORMAT,
+    )
     return time.strftime("%H%M")
 
 
@@ -90,7 +93,8 @@ def sort_entries(entries):
     return sorted(
         entries,
         key=lambda entry: datetime.strptime(
-            entry["start_time"], TIME_FORMAT
+            entry["start_time"][:16],
+            KNOWN_TIME_FORMAT,
         ),
     )
 
@@ -291,7 +295,7 @@ def get_start_minutes(entry):
     """Get an entry's start time as minutes since midnight."""
     start_time = datetime.strptime(
         entry["start_time"][:16],
-        "%d/%m/%Y %H:%M",
+        KNOWN_TIME_FORMAT,
     )
 
     return start_time.hour * 60 + start_time.minute
