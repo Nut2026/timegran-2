@@ -7,8 +7,8 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 ### and how's it used?
 #### commands:
 1. `/summary`
-*pending 2. `/summary [existing_summary]`
-*pending 3. `/set [day_of_the_week]`
+2. `/store [current_summary]` (i.e., your 'Summary so far' without the bot)
+3. `/set [day_of_the_week]` *pending
 
 #### expected format, both in and out:
 ```

@@ -9,8 +9,8 @@ from telegram.ext import (
     filters,
 )
 
-from commands import start, online, unreact, summary
 from handlers import record_activity, record_end
+from commands import start, online, unreact, summary, store
 
 load_dotenv()
 
@@ -36,19 +36,7 @@ def main():
         filters.Chat(chat_id=AUTHORISED_CHAT_IDS) & filters.ChatType.GROUPS
     )
 
-    application.add_handler(
-        CommandHandler("start", start, filters=authorised_group_filter)
-    )
-    application.add_handler(
-        CommandHandler("online", online, filters=authorised_group_filter)
-    )
-    application.add_handler(
-        CommandHandler("unreact", unreact, filters=authorised_group_filter)
-    )
-    application.add_handler(
-        CommandHandler("summary", summary, filters=authorised_group_filter)
-    )
-
+    # handlers
     application.add_handler(
         MessageHandler(authorised_group_filter, record_end),
         group=0,
@@ -58,6 +46,29 @@ def main():
         group=1,
     )
 
+    # commands
+    application.add_handler(
+        CommandHandler("start", start, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("online", online, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("unreact", unreact, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("summary", summary, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("store", store, filters=authorised_group_filter),
+        group=-1,
+    )
+
+    # polling
     application.run_polling(
         allowed_updates=Update.ALL_TYPES,
         drop_pending_updates=True,

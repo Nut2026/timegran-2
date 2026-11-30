@@ -1,6 +1,8 @@
 import json
-
+import re
+from bisect import insort_left
 from datetime import datetime
+
 from telegram import Update
 from telegram.ext import ContextTypes
 
@@ -8,6 +10,17 @@ DATA_FILE = "activity_and_details.json"
 CONFIG_FILE = "config.json"
 
 TIME_FORMAT = "%d/%m/%Y %H:%M:%S"
+
+SUMMARY_HEADER_PATTERN = re.compile(
+    r"Summary so far\s*\(",
+)
+
+SUMMARY_ENTRY_PATTERN = re.compile(
+    r"^(?P<start_time>\d{4})-(?P<end_time>\d{4})\s+"
+    r"\((?P<duration>.+?)\)"
+    # the details here are those only written/stored for extra_activities
+    r"(?:\s+(?P<extra_details>.+))?$"
+)
 
 
 def load_data():
@@ -21,10 +34,26 @@ def load_data():
     return data if isinstance(data, dict) else {}
 
 
+def save_data(data):
+    """Save activities and details, creating the JSON file if needed."""
+    with open(DATA_FILE, "w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=2)
+
+
 def load_config():
     """Read the bot's config settings from config.json."""
     with open(CONFIG_FILE, "r", encoding="utf-8") as file:
         return json.load(file)
+
+
+def get_chat_data(data, chat_id):
+    """Get or create the saved entries for one Telegram chat."""
+    chat_id = str(chat_id)
+
+    if chat_id not in data:
+        data[chat_id] = {"entries": []}
+
+    return data[chat_id]
 
 
 def format_duration(duration):
@@ -153,6 +182,134 @@ def parse_duration(duration):
     return hours * 60 + minutes
 
 
+def extract_current_summary(command_text):
+    """Extract the Summary so far text that follows a /store command."""
+    match = SUMMARY_HEADER_PATTERN.search(command_text)
+
+    if not match:
+        return None
+
+    return command_text[match.start():]
+
+
+def get_summary_date(summary_text):
+    """Get the date written in a Summary so far heading."""
+    match = re.search(
+        r"\((\d{2}/\d{2})\s+\w+\)",
+        summary_text,
+        re.IGNORECASE,
+    )
+
+    if not match:
+        return None
+
+    return f"{match.group(1)}/{datetime.now().year}"
+
+
+def parse_summary_entries(summary_text, main_activities, extra_activities):
+    """Turn the time lines in a summary into activity entries."""
+    current_activity = None
+    entries = []
+
+    for line in summary_text.splitlines():
+        line = line.strip()
+
+        if not line:
+            continue
+
+        for activity in main_activities:
+            if re.match(rf"^\d+\.\s+{re.escape(activity)}\s", line):
+                current_activity = activity
+                break
+
+        if re.match(
+            rf"^\d+\.\s+{re.escape(extra_activities)}\s",
+            line,
+        ):
+            current_activity = extra_activities
+
+        entry_match = SUMMARY_ENTRY_PATTERN.match(line)
+
+        if not entry_match or current_activity is None:
+            continue
+
+        activity = current_activity
+        extra_details = entry_match.group("extra_details")
+
+        if activity != extra_activities or not extra_details:
+            extra_details = "N/A"
+
+        entries.append(
+            {
+                "activity": activity,
+                "extra_details": extra_details,
+                "start_time": entry_match.group("start_time"),
+                "end_time": entry_match.group("end_time"),
+            }
+        )
+
+    return entries
+
+
+def entry_already_exists(entries, new_entry):
+    """Check whether an entry with the same activity and times already exists."""
+    for entry in entries:
+        if entry.get("activity") != new_entry["activity"]:
+            continue
+
+        if not entry.get("start_time") or not entry.get("end_time"):
+            continue
+
+        # 11:16 is not 1116 hours; it's string slicing
+        stored_start_time = entry["start_time"][11:16]
+        stored_end_time = entry["end_time"][11:16]
+
+        if (
+            stored_start_time == new_entry["start_time"]
+            and stored_end_time == new_entry["end_time"]
+        ):
+            return True
+
+    return False
+
+
+def calculate_duration(start_time, end_time):
+    """Calculate the duration between two summary times, without seconds."""
+    start = datetime.strptime(start_time, "%H%M")
+    end = datetime.strptime(end_time, "%H%M")
+
+    total_minutes = int((end - start).total_seconds() // 60)
+    hours, minutes = divmod(total_minutes, 60)
+
+    if hours == 0:
+        return f"{minutes}min"
+
+    return f"{hours}h {minutes}min"
+
+
+def get_start_minutes(entry):
+    """Get an entry's start time as minutes since midnight."""
+    start_time = datetime.strptime(
+        entry["start_time"][:16],
+        "%d/%m/%Y %H:%M",
+    )
+
+    return start_time.hour * 60 + start_time.minute
+
+
+def insert_entry_in_time_order(entries, new_entry):
+    """Insert an entry so entries remain ordered by start time."""
+    new_start_minutes = get_start_minutes(new_entry)
+    insertion_index = len(entries)
+
+    for index, entry in enumerate(entries):
+        if get_start_minutes(entry) > new_start_minutes:
+            insertion_index = index
+            break
+
+    entries.insert(insertion_index, new_entry)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Supports the standard `/start` command.
@@ -196,3 +353,71 @@ async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_entries = data.get(chat_id, {}).get("entries", [])
 
     await message.reply_text(build_summary(chat_entries))
+
+
+async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Adds missing activities from a pasted Summary so far."""
+    message = update.effective_message
+    command_text = message.text
+
+    current_summary = extract_current_summary(command_text)
+
+    if current_summary is None:
+        return
+
+    summary_date = get_summary_date(current_summary)
+
+    if summary_date is None:
+        return
+
+    config = load_config()
+    parsed_entries = parse_summary_entries(
+        current_summary,
+        config["main_activities"],
+        config["extra_activities"],
+    )
+
+    data = load_data()
+    chat_data = get_chat_data(data, update.effective_chat.id)
+
+    for parsed_entry in parsed_entries:
+        start_time = (
+            f"{summary_date} "
+            f"{parsed_entry['start_time'][:2]}:"
+            f"{parsed_entry['start_time'][2:]}:xx"
+        )
+        end_time = (
+            f"{summary_date} "
+            f"{parsed_entry['end_time'][:2]}:"
+            f"{parsed_entry['end_time'][2:]}:xx"
+        )
+
+        new_entry = {
+            "activity": parsed_entry["activity"],
+            "start_time": start_time,
+            "end_time": end_time,
+        }
+
+        if entry_already_exists(chat_data["entries"], new_entry):
+            continue
+
+        manual_entry = {
+            "activity": parsed_entry["activity"],
+            "details": parsed_entry["extra_details"],
+            "full_message": "N/A",
+            "message_id": "N/A",
+            "start_time": start_time,
+            "end_time": end_time,
+            "duration": calculate_duration(
+                parsed_entry["start_time"],
+                parsed_entry["end_time"],
+            ),
+            "obtained_from": "manual",
+        }
+
+        insert_entry_in_time_order(
+            chat_data["entries"],
+            manual_entry,
+        )
+
+    save_data(data)
