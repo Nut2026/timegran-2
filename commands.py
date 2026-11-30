@@ -257,6 +257,16 @@ def parse_summary_entries(summary_text, main_activities, extra_activities):
 
 def entry_already_exists(entries, new_entry):
     """Check whether an entry with the same activity and times already exists."""
+    new_start_time = datetime.strptime(
+        new_entry["start_time"][:16],
+        KNOWN_TIME_FORMAT,
+    ).strftime("%H:%M")
+
+    new_end_time = datetime.strptime(
+        new_entry["end_time"][:16],
+        KNOWN_TIME_FORMAT,
+    ).strftime("%H:%M")
+
     for entry in entries:
         if entry.get("activity") != new_entry["activity"]:
             continue
@@ -264,13 +274,19 @@ def entry_already_exists(entries, new_entry):
         if not entry.get("start_time") or not entry.get("end_time"):
             continue
 
-        # 11:16 is not 1116 hours; it's string slicing
-        stored_start_time = entry["start_time"][11:16]
-        stored_end_time = entry["end_time"][11:16]
+        stored_start_time = datetime.strptime(
+            entry["start_time"][:16],
+            KNOWN_TIME_FORMAT,
+        ).strftime("%H:%M")
+
+        stored_end_time = datetime.strptime(
+            entry["end_time"][:16],
+            KNOWN_TIME_FORMAT,
+        ).strftime("%H:%M")
 
         if (
-            stored_start_time == new_entry["start_time"]
-            and stored_end_time == new_entry["end_time"]
+            stored_start_time == new_start_time
+            and stored_end_time == new_end_time
         ):
             return True
 
