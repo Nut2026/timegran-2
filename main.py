@@ -50,10 +50,12 @@ def main():
     )
 
     application.add_handler(
-        MessageHandler(authorised_group_filter, record_end)
+        MessageHandler(authorised_group_filter, record_end),
+        group=0,
     )
     application.add_handler(
-        MessageHandler(authorised_group_filter, record_activity)
+        MessageHandler(authorised_group_filter, record_activity),
+        group=1,
     )
 
     application.run_polling(
