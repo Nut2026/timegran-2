@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from datetime import datetime
@@ -400,6 +401,8 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = load_data()
     chat_data = get_chat_data(data, update.effective_chat.id)
 
+    stored_new_entries = 0
+
     for parsed_entry in parsed_entries:
         start_time = (
             f"{summary_date} "
@@ -440,4 +443,12 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
             manual_entry,
         )
 
-    save_data(data)
+        stored_new_entries += 1
+
+    if stored_new_entries > 0:
+        save_data(data)
+        await message.set_reaction("⚡")
+        await asyncio.sleep(0.7)
+
+    await asyncio.sleep(1)
+    await message.delete()
