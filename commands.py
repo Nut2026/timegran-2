@@ -1,4 +1,5 @@
 import asyncio
+import html
 import json
 import re
 from datetime import datetime
@@ -368,12 +369,21 @@ async def unreact(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Shows a summary of today's completed activities and time left."""
     message = update.effective_message
-    chat_id = str(update.effective_chat.id)
+    chat_id = update.effective_chat.id
 
     data = load_data()
-    chat_entries = data.get(chat_id, {}).get("entries", [])
+    chat_entries = data.get(str(chat_id), {}).get("entries", [])
 
-    await message.reply_text(build_summary(chat_entries))
+    summary_text = html.escape(build_summary(chat_entries))
+
+    await context.bot.send_message(
+        chat_id=chat_id,
+        text=f"<blockquote>{summary_text}</blockquote>",
+        parse_mode="HTML",
+    )
+
+    await asyncio.sleep(1)
+    await message.delete()
 
 
 async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
