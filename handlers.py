@@ -50,11 +50,17 @@ def get_chat_data(data, chat_id):
 
 def format_duration(start_time, end_time):
     """
-    Calculate the time between two saved timestamps, taking only hours and minutes.
+    Calculate the time between two saved timestamps, taking only hours and minutes (HH:MM).
     Seconds are ignored. 19:49:59 is taken as 1949 hour.
     """
-    start = datetime.strptime(start_time, TIME_FORMAT)
-    end = datetime.strptime(end_time, TIME_FORMAT)
+    start = datetime.strptime(start_time, TIME_FORMAT).replace(
+        second=0,
+        microsecond=0,
+    )
+    end = datetime.strptime(end_time, TIME_FORMAT).replace(
+        second=0,
+        microsecond=0,
+    )
 
     total_minutes = int((end - start).total_seconds() // 60)
 
