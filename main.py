@@ -16,6 +16,7 @@ from commands import (
     start,
     store,
     summary,
+    react,
     unreact,
 )
 
@@ -64,6 +65,10 @@ def main():
         group=-1,
     )
     application.add_handler(
+        CommandHandler("react", react, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
         CommandHandler("unreact", unreact, filters=authorised_group_filter),
         group=-1,
     )
@@ -71,10 +76,9 @@ def main():
         CommandHandler("summary", summary, filters=authorised_group_filter),
         group=-1,
     )
-    # /e and /end is here
     application.add_handler(
         CommandHandler(
-            ["e", "end"],
+            ["end", "e", "c"],
             end_activity,
             filters=authorised_group_filter,
         ),

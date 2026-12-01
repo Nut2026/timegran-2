@@ -380,6 +380,24 @@ async def online(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await message.reply_text("I'm online!")
 
 
+async def react(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Adds '⚡' reaction to a message the user replied to.
+    Note: Like /unreact, there aren't any checks and /reacts sent without
+    meeting conditions, such as /react sent as a standalone to the void,
+    triggers no warning.
+    """
+    message = update.effective_message
+    target_message = message.reply_to_message
+
+    if target_message is None:
+        return
+
+    try:
+        await target_message.set_reaction(reaction="⚡")
+    except Exception:
+        return
+
 async def unreact(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Removes the bot's reaction from a message the user replied to.
