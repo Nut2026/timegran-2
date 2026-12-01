@@ -9,7 +9,7 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 1. `/summary` (sends a Summary so far according to the messages you've logged)
 2. `/summarys` (sends a Summary so far even if you're mid-activity, taking into account the time passed in that mid-activity)
 3. `/store [current_summary]` (where `current_summary`'s your 'Summary so far' without the bot)
-4. `/end` aliased by `/e` and `/c` (the bot replies to your ongoing activity with 'END (time)')
+4. `/end` aliased by `/e` and `/c` (the bot replies to your ongoing activity with 'END (duration)')
 5. `/set [day_of_the_week]` (sets your 'daily target' or 'maximum hours' for one or each day of the week)
 
 #### aesthetic commands:

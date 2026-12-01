@@ -11,13 +11,13 @@ from telegram.ext import (
 
 from handlers import record_activity, record_end
 from commands import (
-    end_activity,
     online,
     start,
-    store,
-    summary,
     react,
     unreact,
+    store,
+    summary,
+    end,
 )
 
 
@@ -79,7 +79,7 @@ def main():
     application.add_handler(
         CommandHandler(
             ["end", "e", "c"],
-            end_activity,
+            end,
             filters=authorised_group_filter,
         ),
         group=-1,

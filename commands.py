@@ -365,6 +365,12 @@ def calculate_duration_from_start(start_time):
     return format_duration(total_minutes)
 
 
+async def delete_command_after_delay(message):
+    """Waits one second, then deletes the command message."""
+    await asyncio.sleep(1)
+    await message.delete()
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Supports the standard `/start` command.
@@ -373,30 +379,30 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
     await message.reply_text("I'm here!")
 
+    await delete_command_after_delay(message)
+
 
 async def online(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Tells the user that it's online."""
     message = update.effective_message
     await message.reply_text("I'm online!")
 
+    await delete_command_after_delay(message)
 
 async def react(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Adds '⚡' reaction to a message the user replied to.
-    Note: Like /unreact, there aren't any checks and /reacts sent without
-    meeting conditions, such as /react sent as a standalone to the void,
-    triggers no warning.
+    Reacts to the message the user replied to with '⚡'
     """
     message = update.effective_message
     target_message = message.reply_to_message
 
-    if target_message is None:
-        return
+    if target_message is not None:
+        try:
+            await target_message.set_reaction(reaction="⚡")
+        except Exception:
+            pass
 
-    try:
-        await target_message.set_reaction(reaction="⚡")
-    except Exception:
-        return
+    await delete_command_after_delay(message)
 
 async def unreact(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
@@ -408,13 +414,13 @@ async def unreact(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
     target_message = message.reply_to_message
 
-    if target_message is None:
-        return
+    if target_message is not None:
+        try:
+            await target_message.set_reaction(reaction=None)
+        except Exception:
+            pass
 
-    try:
-        await target_message.set_reaction(reaction=None)
-    except Exception:
-        return
+    await delete_command_after_delay(message)
 
 
 async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -433,13 +439,12 @@ async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="HTML",
     )
 
-    await asyncio.sleep(1)
-    await message.delete()
+    await delete_command_after_delay(message)
 
 
-async def end_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Ends the ongoing activity and replies to its original message.
+    Bot-substitute the user and replies to the last active/ongoing activity with 'END (duration)'.
     """
     message = update.effective_message
     chat_id = str(update.effective_chat.id)
@@ -448,33 +453,28 @@ async def end_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_data = get_chat_data(data, chat_id)
     active_entry = find_active_entry(chat_data["entries"])
 
-    if active_entry is None:
-        return
+    if active_entry is not None:
+        end_time = datetime.now().strftime(TIME_FORMAT)
+        duration = calculate_duration_from_start(active_entry["start_time"])
 
-    end_time = datetime.now().strftime(TIME_FORMAT)
-    duration = calculate_duration_from_start(active_entry["start_time"])
+        active_entry["end_time"] = end_time
+        active_entry["duration"] = duration
 
-    active_entry["end_time"] = end_time
-    active_entry["duration"] = duration
+        save_data(data)
 
-    save_data(data)
+        activity_message_id = active_entry.get("message_id")
 
-    activity_message_id = active_entry.get("message_id")
+        if activity_message_id not in (None, "N/A"):
+            try:
+                await context.bot.send_message(
+                    chat_id=update.effective_chat.id,
+                    text=f"END ({duration})",
+                    reply_to_message_id=int(activity_message_id),
+                )
+            except Exception:
+                pass
 
-    if activity_message_id in (None, "N/A"):
-        return
-
-    try:
-        await context.bot.send_message(
-            chat_id=update.effective_chat.id,
-            text=f"END ({duration})",
-            reply_to_message_id=int(activity_message_id),
-        )
-    except Exception:
-        return
-
-    await asyncio.sleep(1)
-    await message.delete()
+    await delete_command_after_delay(message)
 
     raise ApplicationHandlerStop
 
@@ -487,11 +487,13 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
     current_summary = extract_current_summary(command_text)
 
     if current_summary is None:
+        await delete_command_after_delay(message)
         return
 
     summary_date = get_summary_date(current_summary)
 
     if summary_date is None:
+        await delete_command_after_delay(message)
         return
 
     config = load_config()
@@ -551,7 +553,5 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if stored_new_entries > 0:
         save_data(data)
         await message.set_reaction("⚡")
-        await asyncio.sleep(0.7)
 
-    await asyncio.sleep(1)
-    await message.delete()
+    await delete_command_after_delay(message)
