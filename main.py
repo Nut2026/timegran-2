@@ -10,7 +10,15 @@ from telegram.ext import (
 )
 
 from handlers import record_activity, record_end
-from commands import start, online, unreact, summary, store
+from commands import (
+    end_activity,
+    online,
+    start,
+    store,
+    summary,
+    unreact,
+)
+
 
 load_dotenv()
 
@@ -61,6 +69,15 @@ def main():
     )
     application.add_handler(
         CommandHandler("summary", summary, filters=authorised_group_filter),
+        group=-1,
+    )
+    # /e and /end is here
+    application.add_handler(
+        CommandHandler(
+            ["e", "end"],
+            end_activity,
+            filters=authorised_group_filter,
+        ),
         group=-1,
     )
     application.add_handler(

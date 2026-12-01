@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 
 from telegram import Update
-from telegram.ext import ContextTypes
+from telegram.ext import ApplicationHandlerStop, ContextTypes
 
 DATA_FILE = "activity_and_details.json"
 CONFIG_FILE = "config.json"
@@ -332,6 +332,39 @@ def insert_entry_in_time_order(entries, new_entry):
     entries.insert(insertion_index, new_entry)
 
 
+def find_active_entry(entries):
+    """Find the most recent activity that has started but not ended."""
+    active_entries = [
+        entry
+        for entry in entries
+        if entry.get("start_time")
+        and not entry.get("end_time")
+    ]
+
+    if not active_entries:
+        return None
+
+    return max(
+        active_entries,
+        key=get_start_minutes,
+    )
+
+
+def calculate_duration_from_start(start_time):
+    """Calculate the duration from a stored start time until now."""
+    start = datetime.strptime(
+        start_time,
+        TIME_FORMAT,
+    )
+
+    total_minutes = max(
+        int((datetime.now() - start).total_seconds() // 60),
+        0,
+    )
+
+    return format_duration(total_minutes)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Supports the standard `/start` command.
@@ -384,6 +417,48 @@ async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await asyncio.sleep(1)
     await message.delete()
+
+
+async def end_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Ends the ongoing activity and replies to its original message.
+    """
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+
+    data = load_data()
+    chat_data = get_chat_data(data, chat_id)
+    active_entry = find_active_entry(chat_data["entries"])
+
+    if active_entry is None:
+        return
+
+    end_time = datetime.now().strftime(TIME_FORMAT)
+    duration = calculate_duration_from_start(active_entry["start_time"])
+
+    active_entry["end_time"] = end_time
+    active_entry["duration"] = duration
+
+    save_data(data)
+
+    activity_message_id = active_entry.get("message_id")
+
+    if activity_message_id in (None, "N/A"):
+        return
+
+    try:
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text=f"END ({duration})",
+            reply_to_message_id=int(activity_message_id),
+        )
+    except Exception:
+        return
+
+    await asyncio.sleep(1)
+    await message.delete()
+
+    raise ApplicationHandlerStop
 
 
 async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
