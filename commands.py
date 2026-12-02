@@ -374,10 +374,15 @@ async def delete_command_after_delay(message):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Supports the standard `/start` command.
-    Note: Refer to `/help` in the future.
+    Note: Have it refer to `/help` in the future.
     """
     message = update.effective_message
-    await message.reply_text("I'm here!")
+    chat_id = update.effective_chat.id
+
+    await context.bot.send_message(
+        chat_id=chat_id,
+        text="I'm here!",
+    )
 
     await delete_command_after_delay(message)
 
@@ -385,9 +390,15 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def online(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Tells the user that it's online."""
     message = update.effective_message
-    await message.reply_text("I'm online!")
+    chat_id = update.effective_chat.id
+
+    await context.bot.send_message(
+        chat_id=chat_id,
+        text="I'm online!",
+    )
 
     await delete_command_after_delay(message)
+
 
 async def react(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
