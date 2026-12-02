@@ -10,7 +10,6 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 2. `/summarys` (sends a Summary so far even if you're mid-activity, taking into account the time passed in that mid-activity)
 3. `/store [current_summary]` (where `current_summary`'s your 'Summary so far' without the bot)
 4. `/end` aliased by `/e` and `/c` (the bot replies to your ongoing activity with 'END (duration)')
-5. `/set [day_of_the_week]` (sets your 'daily target' or 'maximum hours' for one or each day of the week)
 
 #### aesthetic commands:
 1. `/react` (reply to message a with this for the bot to react to message a with a '⚡' emoji)
@@ -18,8 +17,22 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 
 #### some things that makes it different from other bots
 1. it's chat-specific, i.e. logs in one group will not melt into your logs in that other group, great if you have one group for actual logging, and the other for a bunch of trial and errors.
+2. it's considerably strict on casing and spacing. just like grandma, this helps to prevent typos and reinforce perfectly consistent formatting (and consents to much more loopholes - e.g., sending 'Much needed respite !! Minecraft' perfectly evades detection). 
 
-#### expected format, both in and out:
+### but first, how do I start!
+1. copy .env.example to a new .env file and fill in your bot token and chat/group ids
+2. copy config.example.json to a new config.json file and fill in your hours per day.
+
+`main_activities` are the ones labelled numerically in Summary so far, whereas
+`extra_activites` are the miscelleanous ones listed without numerical labelling.
+
+if you'd like to start an activity but don't like it to be included in your target hours, log the activity in a format other than `activity: details` or `activity - details`. the bot is deliberately space-sensitive, so messages like `activity:details` will do the trick.
+
+3. log your time! reply to the start message with `END (duration)` or use `/end` (or any of its aliases) for the bot to auto-log it for you. 
+
+that's basically it! feel free to customise the bot's Summary format or the log message format in `commands.py` and `handlers.py`. feel free to add new fancy commands, too, in `commands.py` - just remember to register it in `main.py`!
+
+#### expected Summary format, both in and out:
 ```
 Summary so far (29/11 Sun)
 
