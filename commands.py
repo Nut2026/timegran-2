@@ -351,14 +351,19 @@ def find_active_entry(entries):
 
 
 def calculate_duration_from_start(start_time):
-    """Calculate the duration from a stored start time until now."""
+    """Calculate duration from a stored start time until now, using HH:MM only."""
     start = datetime.strptime(
-        start_time,
-        TIME_FORMAT,
+        start_time[:16],
+        KNOWN_TIME_FORMAT,
+    )
+
+    now = datetime.strptime(
+        datetime.now().strftime(KNOWN_TIME_FORMAT),
+        KNOWN_TIME_FORMAT,
     )
 
     total_minutes = max(
-        int((datetime.now() - start).total_seconds() // 60),
+        int((now - start).total_seconds() // 60),
         0,
     )
 
