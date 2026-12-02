@@ -12,8 +12,10 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 4. `/end` aliased by `/e` and `/c` (the bot replies to your ongoing activity with 'END (duration)')
 
 #### aesthetic commands:
-1. `/react` (reply to message a with this for the bot to react to message a with a '⚡' emoji)
-2. `/unreact` (reply to message a with this for the bot to unreact its reaction, if any, from message a)
+1. `/start` (let the bot let you know that it's ready)
+2. `/online` (let the bot let you know if it's offline)
+3. `/react` (reply to message a with this for the bot to react to message a with a '⚡' emoji)
+4. `/unreact` (reply to message a with this for the bot to unreact its reaction, if any, from message a)
 
 #### some things that makes it different from other bots
 1. it's chat-specific, i.e. logs in one group will not melt into your logs in that other group, great if you have one group for actual logging, and the other for a bunch of trial and errors.
