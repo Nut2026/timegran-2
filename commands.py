@@ -365,6 +365,34 @@ def calculate_duration_from_start(start_time):
     return format_duration(total_minutes)
 
 
+def create_preview_entries(entries):
+    """
+    Return temporary copies of entries with ongoing activities treated as
+    ended at the time the command message was sent. The JSON file is not modified.
+    """
+    now = datetime.now()
+    preview_entries = []
+
+    for entry in entries:
+        preview_entry = dict(entry)
+
+        if (
+            preview_entry.get("start_time")
+            and not preview_entry.get("end_time")
+        ):
+            end_time = now.strftime(TIME_FORMAT)
+            duration = calculate_duration_from_start(
+                preview_entry["start_time"]
+            )
+
+            preview_entry["end_time"] = end_time
+            preview_entry["duration"] = duration
+
+        preview_entries.append(preview_entry)
+
+    return preview_entries
+
+
 async def delete_command_after_delay(message):
     """Waits one second, then deletes the command message."""
     await asyncio.sleep(1)
@@ -415,6 +443,7 @@ async def react(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await delete_command_after_delay(message)
 
+
 async def unreact(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Removes the bot's reaction from a message the user replied to.
@@ -453,9 +482,36 @@ async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await delete_command_after_delay(message)
 
 
+async def summarys(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Shows a preview summary that treats ongoing activities as ended now.
+
+    Unlike `/summary`, this does not modify activity_and_details.json.
+    """
+    message = update.effective_message
+    chat_id = update.effective_chat.id
+
+    data = load_data()
+    chat_entries = data.get(str(chat_id), {}).get("entries", [])
+
+    preview_entries = create_preview_entries(chat_entries)
+    summary_text = html.escape(build_summary(preview_entries))
+
+    preview_text = f"[PREVIEW]\n{summary_text}"
+
+    await context.bot.send_message(
+        chat_id=chat_id,
+        text=f"<blockquote>{preview_text}</blockquote>",
+        parse_mode="HTML",
+    )
+
+    await delete_command_after_delay(message)
+
+
 async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Bot-substitute the user and replies to the last active/ongoing activity with 'END (duration)'.
+    Bot-substitute the user and replies to the last active/ongoing activity
+    with 'END (duration)'.
     """
     message = update.effective_message
     chat_id = str(update.effective_chat.id)

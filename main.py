@@ -17,6 +17,7 @@ from commands import (
     unreact,
     store,
     summary,
+    summarys,
     end,
 )
 
@@ -74,6 +75,10 @@ def main():
     )
     application.add_handler(
         CommandHandler("summary", summary, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("summarys", summarys, filters=authorised_group_filter),
         group=-1,
     )
     application.add_handler(
