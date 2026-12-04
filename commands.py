@@ -9,6 +9,7 @@ from telegram.ext import ApplicationHandlerStop, ContextTypes
 
 DATA_FILE = "activity_and_details.json"
 CONFIG_FILE = "config.json"
+ACTIVITY_STATE_FILE = "activity_state.json"
 
 TIME_FORMAT = "%d/%m/%Y %H:%M:%S"
 KNOWN_TIME_FORMAT = "%d/%m/%Y %H:%M"
@@ -56,6 +57,33 @@ def get_chat_data(data, chat_id):
         data[chat_id] = {"entries": []}
 
     return data[chat_id]
+
+
+def load_activity_state():
+    """Read transient activity state, such as the latest undo action."""
+    try:
+        with open(ACTIVITY_STATE_FILE, "r", encoding="utf-8") as file:
+            state = json.load(file)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+    return state if isinstance(state, dict) else {}
+
+
+def save_activity_state(state):
+    """Save transient activity state, creating the JSON file if needed."""
+    with open(ACTIVITY_STATE_FILE, "w", encoding="utf-8") as file:
+        json.dump(state, file, ensure_ascii=False, indent=2)
+
+
+def get_chat_state(state, chat_id):
+    """Get or create the transient state for one Telegram chat."""
+    chat_id = str(chat_id)
+
+    if chat_id not in state:
+        state[chat_id] = {}
+
+    return state[chat_id]
 
 
 def format_duration(duration):
@@ -630,7 +658,8 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Undoes the last tracked action - either an activity start or an activity END.
+    Undoes the last tracked activity action - either an activity start or an activity END.
+    It also remembers the activity undoed for /redo.
     """
     message = update.effective_message
     chat_id = str(update.effective_chat.id)
@@ -646,12 +675,80 @@ async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     last_entry = entries[-1]
 
     if "end_time" in last_entry or "duration" in last_entry:
+        undo_action = {
+            "type": "restore_end",
+            "entry_index": len(entries) - 1,
+            "end_time": last_entry.get("end_time"),
+            "duration": last_entry.get("duration"),
+        }
+
         last_entry.pop("end_time", None)
         last_entry.pop("duration", None)
     else:
+        undo_action = {
+            "type": "restore_start",
+            "entry_index": len(entries) - 1,
+            "entry": last_entry,
+        }
+
         entries.pop()
 
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+    chat_state["last_undo"] = undo_action
+
     save_data(data)
+    save_activity_state(state)
+
     await message.set_reaction("⚡")
+    await delete_command_after_delay(message)
+
+
+async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Redoes the most recently undoed activity action, if any."""
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+
+    undo_action = chat_state.pop("last_undo", None)
+
+    if undo_action is None:
+        await delete_command_after_delay(message)
+        return
+
+    data = load_data()
+    chat_data = get_chat_data(data, chat_id)
+    entries = chat_data["entries"]
+
+    action_type = undo_action.get("type")
+    entry_index = undo_action.get("entry_index")
+    redo_successful = False
+
+    if action_type == "restore_start":
+        entry = undo_action.get("entry")
+
+        if entry:
+            insertion_index = min(entry_index, len(entries))
+            entries.insert(insertion_index, entry)
+            redo_successful = True
+
+    elif action_type == "restore_end":
+        if isinstance(entry_index, int) and 0 <= entry_index < len(entries):
+            entry = entries[entry_index]
+
+            if "end_time" not in entry and "duration" not in entry:
+                entry["end_time"] = undo_action["end_time"]
+                entry["duration"] = undo_action["duration"]
+                redo_successful = True
+
+    if redo_successful:
+        save_data(data)
+
+    save_activity_state(state)
+
+    if redo_successful:
+        await message.set_reaction("⚡")
 
     await delete_command_after_delay(message)

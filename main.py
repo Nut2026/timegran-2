@@ -20,6 +20,7 @@ from commands import (
     summarys,
     end,
     undo,
+    redo,
 )
 
 
@@ -96,6 +97,10 @@ def main():
     )
     application.add_handler(
         CommandHandler("undo", undo, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("redo", redo, filters=authorised_group_filter),
         group=-1,
     )
 
