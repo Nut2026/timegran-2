@@ -1,10 +1,18 @@
 import json
 import os
 import re
+import uuid
 from datetime import datetime
 
 from telegram import Update
 from telegram.ext import ContextTypes
+
+from commands import (
+    get_chat_state,
+    load_activity_state,
+    record_undoable_action,
+    save_activity_state,
+)
 
 DATA_FILE = "activity_and_details.json"
 
@@ -98,8 +106,11 @@ async def record_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = load_data()
     chat_data = get_chat_data(data, chat_id)
 
+    entry_id = uuid.uuid4().hex
+
     chat_data["entries"].append(
         {
+            "entry_id": entry_id,
             "activity": activity,
             "details": details,
             "full_message": text,
@@ -109,6 +120,21 @@ async def record_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     save_data(data)
+
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+
+    record_undoable_action(
+        chat_state,
+        {
+            "type": "start_added",
+            "entry_id": entry_id,
+            "entry_index": len(chat_data["entries"]) - 1,
+            "entry": chat_data["entries"][-1],
+        },
+    )
+
+    save_activity_state(state)
 
     await update.message.set_reaction("⚡")
 
@@ -143,6 +169,23 @@ async def record_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
         entry["duration"] = format_duration(entry["start_time"], end_time)
 
         save_data(data)
+
+        if entry.get("entry_id"):
+            state = load_activity_state()
+            chat_state = get_chat_state(state, update.effective_chat.id)
+
+            record_undoable_action(
+                chat_state,
+                {
+                    "type": "end_added",
+                    "entry_id": entry["entry_id"],
+                    "end_time": end_time,
+                    "duration": entry["duration"],
+                },
+            )
+
+            save_activity_state(state)
+
         await update.message.set_reaction("⚡")
 
         return

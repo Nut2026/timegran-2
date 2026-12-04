@@ -2,6 +2,7 @@ import asyncio
 import html
 import json
 import re
+import uuid
 from datetime import datetime
 
 from telegram import Update
@@ -77,13 +78,47 @@ def save_activity_state(state):
 
 
 def get_chat_state(state, chat_id):
-    """Get or create the transient state for one Telegram chat."""
+    """Get or create the undo/redo state for one chat."""
     chat_id = str(chat_id)
 
     if chat_id not in state:
-        state[chat_id] = {}
+        state[chat_id] = {
+            "undo_stack": [],
+            "redo_stack": [],
+        }
 
-    return state[chat_id]
+    chat_state = state[chat_id]
+    chat_state.setdefault("undo_stack", [])
+    chat_state.setdefault("redo_stack", [])
+
+    return chat_state
+
+
+def record_undoable_action(chat_state, action):
+    """
+    Save an action that /undo can reverse.
+    """
+    chat_state["undo_stack"].append(action)
+    chat_state["redo_stack"] = []
+
+
+def find_entry_by_id(entries, entry_id):
+    """Find an activity entry by its unique ID."""
+    for entry in entries:
+        if entry.get("entry_id") == entry_id:
+            return entry
+
+    return None
+
+
+def remove_entry_by_identity(entries, entry):
+    """Remove an exact activity entry object from a list of entries."""
+    for index, current_entry in enumerate(entries):
+        if current_entry is entry:
+            del entries[index]
+            return True
+
+    return False
 
 
 def format_duration(duration):
@@ -359,6 +394,8 @@ def insert_entry_in_time_order(entries, new_entry):
 
     entries.insert(insertion_index, new_entry)
 
+    return insertion_index
+
 
 def find_active_entry(entries):
     """Find the most recent activity that has started but not ended."""
@@ -519,6 +556,7 @@ async def summarys(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Shows a preview summary that treats ongoing activities as ended now.
 
+
     Unlike `/summary`, this does not modify activity_and_details.json.
     """
     message = update.effective_message
@@ -561,6 +599,22 @@ async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
         active_entry["duration"] = duration
 
         save_data(data)
+
+        if active_entry.get("entry_id"):
+            state = load_activity_state()
+            chat_state = get_chat_state(state, chat_id)
+
+            record_undoable_action(
+                chat_state,
+                {
+                    "type": "end_added",
+                    "entry_id": active_entry["entry_id"],
+                    "end_time": end_time,
+                    "duration": duration,
+                },
+            )
+
+            save_activity_state(state)
 
         activity_message_id = active_entry.get("message_id")
 
@@ -606,6 +660,9 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = load_data()
     chat_data = get_chat_data(data, update.effective_chat.id)
 
+    state = load_activity_state()
+    chat_state = get_chat_state(state, update.effective_chat.id)
+
     stored_new_entries = 0
 
     for parsed_entry in parsed_entries:
@@ -629,7 +686,10 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if entry_already_exists(chat_data["entries"], new_entry):
             continue
 
+        entry_id = uuid.uuid4().hex
+
         manual_entry = {
+            "entry_id": entry_id,
             "activity": parsed_entry["activity"],
             "details": parsed_entry["extra_details"],
             "full_message": "N/A",
@@ -643,59 +703,68 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "obtained_from": "manual",
         }
 
-        insert_entry_in_time_order(
+        insertion_index = insert_entry_in_time_order(
             chat_data["entries"],
             manual_entry,
+        )
+
+        record_undoable_action(
+            chat_state,
+            {
+                "type": "start_added",
+                "entry_id": entry_id,
+                "entry_index": insertion_index,
+                "entry": manual_entry,
+            },
         )
 
         stored_new_entries += 1
 
     if stored_new_entries > 0:
         save_data(data)
+        save_activity_state(state)
         await message.set_reaction("⚡")
 
     await delete_command_after_delay(message)
 
+
 async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Undoes the last tracked activity action - either an activity start or an activity END.
-    It also remembers the activity undoed for /redo.
+    And moves that action onto the redo stack for unlimited undos and redos.
     """
     message = update.effective_message
     chat_id = str(update.effective_chat.id)
+
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+    undo_stack = chat_state["undo_stack"]
+
+    if not undo_stack:
+        await delete_command_after_delay(message)
+        return
+
+    action = undo_stack.pop()
+    action_type = action.get("type")
 
     data = load_data()
     chat_data = get_chat_data(data, chat_id)
     entries = chat_data["entries"]
 
-    if not entries:
-        await delete_command_after_delay(message)
-        return
+    if action_type == "start_added":
+        entry = find_entry_by_id(entries, action["entry_id"])
 
-    last_entry = entries[-1]
+        if entry is not None:
+            remove_entry_by_identity(entries, entry)
 
-    if "end_time" in last_entry or "duration" in last_entry:
-        undo_action = {
-            "type": "restore_end",
-            "entry_index": len(entries) - 1,
-            "end_time": last_entry.get("end_time"),
-            "duration": last_entry.get("duration"),
-        }
+    elif action_type == "end_added":
+        entry = find_entry_by_id(entries, action["entry_id"])
 
-        last_entry.pop("end_time", None)
-        last_entry.pop("duration", None)
-    else:
-        undo_action = {
-            "type": "restore_start",
-            "entry_index": len(entries) - 1,
-            "entry": last_entry,
-        }
+        if entry is not None:
+            entry.pop("end_time", None)
+            entry.pop("duration", None)
 
-        entries.pop()
-
-    state = load_activity_state()
-    chat_state = get_chat_state(state, chat_id)
-    chat_state["last_undo"] = undo_action
+    chat_state["redo_stack"].append(action)
 
     save_data(data)
     save_activity_state(state)
@@ -705,45 +774,50 @@ async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Redoes the most recently undoed activity action, if any."""
+    """
+    Redoes the most recently undoed activity action, if any.
+    And moves that action back onto the undo stack, allowing unlimited undos and redos.
+    """
     message = update.effective_message
     chat_id = str(update.effective_chat.id)
 
     state = load_activity_state()
     chat_state = get_chat_state(state, chat_id)
+    redo_stack = chat_state["redo_stack"]
 
-    undo_action = chat_state.pop("last_undo", None)
-
-    if undo_action is None:
+    if not redo_stack:
         await delete_command_after_delay(message)
         return
+
+    action = redo_stack.pop()
+    action_type = action.get("type")
 
     data = load_data()
     chat_data = get_chat_data(data, chat_id)
     entries = chat_data["entries"]
-
-    action_type = undo_action.get("type")
-    entry_index = undo_action.get("entry_index")
     redo_successful = False
 
-    if action_type == "restore_start":
-        entry = undo_action.get("entry")
+    if action_type == "start_added":
+        entry = action.get("entry")
 
-        if entry:
-            insertion_index = min(entry_index, len(entries))
-            entries.insert(insertion_index, entry)
+        if entry and find_entry_by_id(entries, action["entry_id"]) is None:
+            insert_entry_in_time_order(entries, entry)
             redo_successful = True
 
-    elif action_type == "restore_end":
-        if isinstance(entry_index, int) and 0 <= entry_index < len(entries):
-            entry = entries[entry_index]
+    elif action_type == "end_added":
+        entry = find_entry_by_id(entries, action["entry_id"])
 
-            if "end_time" not in entry and "duration" not in entry:
-                entry["end_time"] = undo_action["end_time"]
-                entry["duration"] = undo_action["duration"]
-                redo_successful = True
+        if (
+            entry is not None
+            and "end_time" not in entry
+            and "duration" not in entry
+        ):
+            entry["end_time"] = action["end_time"]
+            entry["duration"] = action["duration"]
+            redo_successful = True
 
     if redo_successful:
+        chat_state["undo_stack"].append(action)
         save_data(data)
 
     save_activity_state(state)
