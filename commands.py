@@ -627,3 +627,31 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await message.set_reaction("⚡")
 
     await delete_command_after_delay(message)
+
+async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Undoes the last tracked action - either an activity start or an activity END.
+    """
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+
+    data = load_data()
+    chat_data = get_chat_data(data, chat_id)
+    entries = chat_data["entries"]
+
+    if not entries:
+        await delete_command_after_delay(message)
+        return
+
+    last_entry = entries[-1]
+
+    if "end_time" in last_entry or "duration" in last_entry:
+        last_entry.pop("end_time", None)
+        last_entry.pop("duration", None)
+    else:
+        entries.pop()
+
+    save_data(data)
+    await message.set_reaction("⚡")
+
+    await delete_command_after_delay(message)

@@ -19,6 +19,7 @@ from commands import (
     summary,
     summarys,
     end,
+    undo,
 )
 
 
@@ -91,6 +92,10 @@ def main():
     )
     application.add_handler(
         CommandHandler("store", store, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("undo", undo, filters=authorised_group_filter),
         group=-1,
     )
 
