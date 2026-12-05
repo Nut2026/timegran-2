@@ -8,6 +8,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 from commands import (
+    clear_previous_activity_data,
     get_chat_state,
     load_activity_state,
     record_undoable_action,
@@ -106,6 +107,11 @@ async def record_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = load_data()
     chat_data = get_chat_data(data, chat_id)
 
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+
+    clear_previous_activity_data(chat_data, chat_state)
+
     entry_id = uuid.uuid4().hex
 
     chat_data["entries"].append(
@@ -120,9 +126,6 @@ async def record_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     save_data(data)
-
-    state = load_activity_state()
-    chat_state = get_chat_state(state, chat_id)
 
     record_undoable_action(
         chat_state,
@@ -157,6 +160,11 @@ async def record_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = load_data()
     chat_data = get_chat_data(data, update.effective_chat.id)
 
+    state = load_activity_state()
+    chat_state = get_chat_state(state, update.effective_chat.id)
+
+    clear_previous_activity_data(chat_data, chat_state)
+
     for entry in chat_data["entries"]:
         if entry.get("message_id") != target_message.message_id:
             continue
@@ -171,9 +179,6 @@ async def record_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
         save_data(data)
 
         if entry.get("entry_id"):
-            state = load_activity_state()
-            chat_state = get_chat_state(state, update.effective_chat.id)
-
             record_undoable_action(
                 chat_state,
                 {

@@ -121,6 +121,34 @@ def remove_entry_by_identity(entries, entry):
     return False
 
 
+def is_today(start_time):
+    """Check whether a stored activity start time is from today."""
+    try:
+        entry_date = datetime.strptime(
+            start_time[:16],
+            KNOWN_TIME_FORMAT,
+        ).date()
+    except (TypeError, ValueError):
+        return False
+
+    return entry_date == datetime.now().date()
+
+
+def clear_previous_activity_data(chat_data, chat_state):
+    """
+    Clear a chat's previous activity entries (activity_and_details.json)
+    and undo/redo stack (activity_state.json).
+    """
+    chat_data["entries"] = [
+        entry
+        for entry in chat_data["entries"]
+        if is_today(entry.get("start_time", ""))
+    ]
+
+    chat_state["undo_stack"] = []
+    chat_state["redo_stack"] = []
+
+
 def format_duration(duration):
     """Format a stored duration as hours and minutes, without seconds."""
     hours, minutes = divmod(duration, 60)
@@ -589,6 +617,12 @@ async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     data = load_data()
     chat_data = get_chat_data(data, chat_id)
+
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+
+    clear_previous_activity_data(chat_data, chat_state)
+
     active_entry = find_active_entry(chat_data["entries"])
 
     if active_entry is not None:
@@ -601,9 +635,6 @@ async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
         save_data(data)
 
         if active_entry.get("entry_id"):
-            state = load_activity_state()
-            chat_state = get_chat_state(state, chat_id)
-
             record_undoable_action(
                 chat_state,
                 {
