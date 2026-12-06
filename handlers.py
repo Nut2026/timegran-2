@@ -57,7 +57,7 @@ def get_chat_data(data, chat_id):
     return data[chat_id]
 
 
-def format_duration(start_time, end_time):
+def calculate_duration(start_time, end_time):
     """
     Calculate the time between two saved timestamps, taking only hours and minutes (HH:MM).
     Seconds are ignored. 19:49:59 is taken as 1949 hour.
@@ -174,7 +174,7 @@ async def record_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         end_time = datetime.now().strftime(TIME_FORMAT)
         entry["end_time"] = end_time
-        entry["duration"] = format_duration(entry["start_time"], end_time)
+        entry["duration"] = calculate_duration(entry["start_time"], end_time)
 
         save_data(data)
 

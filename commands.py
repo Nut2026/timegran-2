@@ -15,6 +15,13 @@ ACTIVITY_STATE_FILE = "activity_state.json"
 TIME_FORMAT = "%d/%m/%Y %H:%M:%S"
 KNOWN_TIME_FORMAT = "%d/%m/%Y %H:%M"
 
+ENTRY_PATTERN = re.compile(
+    r"^(?P<activity>.+?)\s*(?::\s+|\s+-\s+)(?P<details>.+)$",
+    re.IGNORECASE,
+)
+
+END_PATTERN = re.compile(r"^END \(.+\)$")
+
 SUMMARY_HEADER_PATTERN = re.compile(
     r"Summary so far\s*\(",
 )
@@ -152,6 +159,29 @@ def clear_previous_activity_data(chat_data, chat_state):
 def format_duration(duration):
     """Format a stored duration as hours and minutes, without seconds."""
     hours, minutes = divmod(duration, 60)
+
+    if hours == 0:
+        return f"{minutes}min"
+
+    return f"{hours}h {minutes}min"
+
+
+def calculate_duration(start_time, end_time):
+    """
+    Calculate the time between two saved timestamps, taking only hours and minutes (HH:MM).
+    Seconds are ignored. 19:49:59 is taken as 1949 hour.
+    """
+    start = datetime.strptime(start_time, TIME_FORMAT).replace(
+        second=0,
+        microsecond=0,
+    )
+    end = datetime.strptime(end_time, TIME_FORMAT).replace(
+        second=0,
+        microsecond=0,
+    )
+
+    total_minutes = int((end - start).total_seconds() // 60)
+    hours, minutes = divmod(total_minutes, 60)
 
     if hours == 0:
         return f"{minutes}min"
@@ -386,7 +416,7 @@ def entry_already_exists(entries, new_entry):
     return False
 
 
-def calculate_duration(start_time, end_time):
+def calculate_store_duration(start_time, end_time):
     """Calculate the duration between two summary times, without seconds."""
     start = datetime.strptime(start_time, "%H%M")
     end = datetime.strptime(end_time, "%H%M")
@@ -727,7 +757,7 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "message_id": "N/A",
             "start_time": start_time,
             "end_time": end_time,
-            "duration": calculate_duration(
+            "duration": calculate_store_duration(
                 parsed_entry["start_time"],
                 parsed_entry["end_time"],
             ),
@@ -752,6 +782,124 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
         stored_new_entries += 1
 
     if stored_new_entries > 0:
+        save_data(data)
+        save_activity_state(state)
+        await message.set_reaction("⚡")
+
+    await delete_command_after_delay(message)
+
+
+async def add(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Adds a missed activity (i.e., when the bot's offline) start or END action
+    from a message the user replies to.
+
+    For END actions, it closes the most recent activity that has started but
+    not ended. Direct message-by-message comparison isn't an approach because
+    Telegram's Bot API only provides one level of reply_to_message, i.e. the bot
+    cannot see the activity message that the END message itself replied to.
+    """
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+    target_message = message.reply_to_message
+
+    if target_message is None or not target_message.text:
+        await delete_command_after_delay(message)
+        return
+
+    text = target_message.text.strip()
+    local_time = target_message.date.astimezone().strftime(TIME_FORMAT)
+
+    data = load_data()
+    chat_data = get_chat_data(data, chat_id)
+
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+
+    entries = chat_data["entries"]
+    action_added = False
+
+    activity_match = ENTRY_PATTERN.match(text)
+    end_match = END_PATTERN.match(text)
+
+    if activity_match and not text.startswith("/"):
+        open_entries = [
+            entry
+            for entry in entries
+            if entry.get("start_time")
+            and "end_time" not in entry
+        ]
+
+        if open_entries:
+            await delete_command_after_delay(message)
+            return
+
+        activity = activity_match.group("activity").strip()
+        details = activity_match.group("details").strip()
+
+        if activity and details:
+            entry_id = uuid.uuid4().hex
+
+            entry = {
+                "entry_id": entry_id,
+                "activity": activity,
+                "details": details,
+                "full_message": text,
+                "message_id": target_message.message_id,
+                "start_time": local_time,
+            }
+
+            insertion_index = insert_entry_in_time_order(entries, entry)
+
+            record_undoable_action(
+                chat_state,
+                {
+                    "type": "start_added",
+                    "entry_id": entry_id,
+                    "entry_index": insertion_index,
+                    "entry": entry,
+                },
+            )
+
+            action_added = True
+
+    elif end_match:
+        open_entries = [
+            entry
+            for entry in entries
+            if entry.get("start_time")
+            and "end_time" not in entry
+        ]
+
+        if open_entries:
+            target_entry = max(
+                open_entries,
+                key=lambda entry: datetime.strptime(
+                    entry["start_time"][:16],
+                    KNOWN_TIME_FORMAT,
+                ),
+            )
+
+            target_entry["end_time"] = local_time
+            target_entry["duration"] = calculate_duration(
+                target_entry["start_time"],
+                local_time,
+            )
+
+            if target_entry.get("entry_id"):
+                record_undoable_action(
+                    chat_state,
+                    {
+                        "type": "end_added",
+                        "entry_id": target_entry["entry_id"],
+                        "end_time": local_time,
+                        "duration": target_entry["duration"],
+                    },
+                )
+
+            action_added = True
+
+    if action_added:
         save_data(data)
         save_activity_state(state)
         await message.set_reaction("⚡")

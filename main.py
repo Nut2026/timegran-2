@@ -21,6 +21,7 @@ from commands import (
     end,
     undo,
     redo,
+    add,
 )
 
 
@@ -101,6 +102,10 @@ def main():
     )
     application.add_handler(
         CommandHandler("redo", redo, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("add", add, filters=authorised_group_filter),
         group=-1,
     )
 
