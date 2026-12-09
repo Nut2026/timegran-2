@@ -1005,3 +1005,30 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await message.set_reaction("⚡")
 
     await delete_command_after_delay(message)
+
+async def show(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Pastes the direct activity_and_details.json content in the chat the command was sent in,
+    i.e. activities recorded for the chat that day
+    """
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+
+    data = load_data()
+    chat_data = data.get(chat_id, {"entries": []})
+
+    formatted = json.dumps(
+        chat_data,
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    escaped = html.escape(formatted)
+
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id,
+        text=f"<pre><code class=\"language-json\">{escaped}</code></pre>",
+        parse_mode="HTML",
+    )
+
+    await delete_command_after_delay(message)
