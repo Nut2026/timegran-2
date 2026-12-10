@@ -1,9 +1,10 @@
 import asyncio
 import html
 import json
+import os
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from telegram import Update
 from telegram.ext import ApplicationHandlerStop, ContextTypes
@@ -33,6 +34,42 @@ SUMMARY_ENTRY_PATTERN = re.compile(
     r"(?:\s+(?P<extra_details>.+))?$"
 )
 
+DAY_ALIASES = {
+    "monday": "Monday",
+    "tuesday": "Tuesday",
+    "wednesday": "Wednesday",
+    "thursday": "Thursday",
+    "friday": "Friday",
+    "saturday": "Saturday",
+    "sunday": "Sunday",
+    "mon": "Monday",
+    "tue": "Tuesday",
+    "wed": "Wednesday",
+    "thu": "Thursday",
+    "fri": "Friday",
+    "sat": "Saturday",
+    "sun": "Sunday",
+}
+
+DEFAULT_CONFIG = {
+    "daily_targets": {
+        "Monday": 7,
+        "Tuesday": 7,
+        "Wednesday": 7,
+        "Thursday": 7,
+        "Friday": 7,
+        "Saturday": 7,
+        "Sunday": 4,
+    },
+    "main_activities": [
+        "Programming",
+        "Japanese",
+        "Computer Science",
+        "Writing",
+    ],
+    "extra_activities": "Extra",
+}
+
 
 def load_data():
     """Read saved activities and details, creating the JSON file if needed."""
@@ -55,6 +92,12 @@ def load_config():
     """Read the bot's config settings from config.json."""
     with open(CONFIG_FILE, "r", encoding="utf-8") as file:
         return json.load(file)
+
+
+def save_config(config):
+    """Write config settings to config.json."""
+    with open(CONFIG_FILE, "w", encoding="utf-8") as file:
+        json.dump(config, file, ensure_ascii=False, indent=2)
 
 
 def get_chat_data(data, chat_id):
@@ -1177,3 +1220,115 @@ async def edit(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await message.set_reaction("⚡")
     await delete_command_after_delay(message)
+
+
+async def set_hour(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/set x y where x is the day of week and y is its target hour(s)"""
+    message = update.effective_message
+    parts = (message.text or "").split(maxsplit=1)
+
+    if len(parts) != 2:
+        await delete_command_after_delay(message)
+        return
+
+    match = re.fullmatch(r"([A-Za-z]+)\s*(\d+)", parts[1])
+    if match is None:
+        await delete_command_after_delay(message)
+        return
+
+    day = DAY_ALIASES.get(match.group(1).lower())
+    if day is None:
+        await delete_command_after_delay(message)
+        return
+
+    if not os.path.exists(CONFIG_FILE):
+        example = html.escape(
+            json.dumps(DEFAULT_CONFIG, ensure_ascii=False, indent=2)
+        )
+
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text=(
+                "I couldn't find <code>config.json</code>! "
+                "Please create one from <code>config.example.json</code>, "
+                "for example, with this:\n\n"
+                f"<pre><code class=\"language-json\">{example}</code></pre>"
+            ),
+            parse_mode="HTML",
+        )
+
+        await delete_command_after_delay(message)
+        return
+
+    value = int(match.group(2))
+    config = load_config()
+
+    config.setdefault("daily_targets", {})
+    config["daily_targets"][day] = value
+
+    save_config(config)
+
+    await message.set_reaction("⚡")
+    await delete_command_after_delay(message)
+
+
+async def last(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Reports the timestamp when today's target is hit"""
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+
+    data = load_data()
+    chat_entries = data.get(chat_id, {}).get("entries", [])
+
+    active_entry = find_active_entry(chat_entries)
+
+    if active_entry is None:
+        await delete_command_after_delay(message)
+        return
+
+    config = load_config()
+    weekday = datetime.now().strftime("%A")
+    target_minutes = config["daily_targets"][weekday] * 60
+
+    completed_minutes = sum(
+        parse_duration(entry["duration"])
+        for entry in get_today_entries(chat_entries)
+    )
+
+    start = datetime.strptime(
+        active_entry["start_time"][:16],
+        KNOWN_TIME_FORMAT,
+    )
+    now = datetime.strptime(
+        datetime.now().strftime(KNOWN_TIME_FORMAT),
+        KNOWN_TIME_FORMAT,
+    )
+
+    ongoing_minutes = max(
+        int((now - start).total_seconds() // 60),
+        0,
+    )
+
+    total_minutes = completed_minutes + ongoing_minutes
+
+    if total_minutes > target_minutes:
+        overshoot = total_minutes - target_minutes
+        text = (
+            "You're past your daily target by "
+            f"{format_duration(overshoot)}!"
+        )
+    elif total_minutes == target_minutes:
+        text = "The time is <i>just right</i>!"
+    else:
+        remaining = target_minutes - total_minutes
+        finish_time = now + timedelta(minutes=remaining)
+        text = f"Your last leg is {finish_time.strftime('%H:%M')}!"
+
+    await context.bot.send_message(
+        chat_id=update.effective_chat.id,
+        text=text,
+        parse_mode="HTML",
+    )
+
+    await delete_command_after_delay(message)
+

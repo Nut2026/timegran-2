@@ -24,6 +24,8 @@ from commands import (
     add,
     show,
     edit,
+    set_hour,
+    last,
 )
 
 
@@ -116,6 +118,18 @@ def main():
     )
     application.add_handler(
         CommandHandler("edit", edit, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("set", set_hour, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler(
+            ["last", "left"],
+            end,
+            filters=authorised_group_filter,
+        ),
         group=-1,
     )
 
