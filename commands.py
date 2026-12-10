@@ -286,10 +286,17 @@ def build_summary(chat_entries):
 
             total_minutes += parse_duration(entry["duration"])
 
-    time_left = max(daily_target * 60 - total_minutes, 0)
+    daily_target_minutes = daily_target * 60
 
     summary_lines.append("")
-    summary_lines.append(f"Time left: {format_duration(time_left)}")
+
+    if total_minutes >= daily_target_minutes:
+        summary_lines.append(
+            f"Total time spent: {format_duration(total_minutes)}"
+        )
+    else:
+        time_left = daily_target_minutes - total_minutes
+        summary_lines.append(f"Time left: {format_duration(time_left)}")
 
     return "\n".join(summary_lines)
 
