@@ -8,6 +8,7 @@ from datetime import datetime
 from telegram import Update
 from telegram.ext import ApplicationHandlerStop, ContextTypes
 
+
 DATA_FILE = "activity_and_details.json"
 CONFIG_FILE = "config.json"
 ACTIVITY_STATE_FILE = "activity_state.json"
@@ -29,7 +30,6 @@ SUMMARY_HEADER_PATTERN = re.compile(
 SUMMARY_ENTRY_PATTERN = re.compile(
     r"^(?P<start_time>\d{4})-(?P<end_time>\d{4})\s+"
     r"\((?P<duration>.+?)\)"
-    # the details here are those only written/stored for extra_activities
     r"(?:\s+(?P<extra_details>.+))?$"
 )
 
@@ -102,9 +102,7 @@ def get_chat_state(state, chat_id):
 
 
 def record_undoable_action(chat_state, action):
-    """
-    Save an action that /undo can reverse.
-    """
+    """Save an action that /undo can reverse."""
     chat_state["undo_stack"].append(action)
     chat_state["redo_stack"] = []
 
@@ -527,6 +525,21 @@ async def delete_command_after_delay(message):
     await message.delete()
 
 
+async def set_activity_reaction(context, chat_id, message_id, react):
+    """Unreact or re-react that message from the given message_id"""
+    if message_id in (None, "N/A", ""):
+        return
+
+    try:
+        await context.bot.set_message_reaction(
+            chat_id=int(chat_id),
+            message_id=int(message_id),
+            reaction="⚡" if react else None,
+        )
+    except Exception:
+        pass
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Supports the standard `/start` command.
@@ -557,9 +570,7 @@ async def online(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def react(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """
-    Reacts to the message the user replied to with '⚡'
-    """
+    """Reacts to the message the user replied to with '⚡'"""
     message = update.effective_message
     target_message = message.reply_to_message
 
@@ -613,8 +624,6 @@ async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def summarys(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Shows a preview summary that treats ongoing activities as ended now.
-
-
     Unlike `/summary`, this does not modify activity_and_details.json.
     """
     message = update.effective_message
@@ -659,6 +668,21 @@ async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
         end_time = datetime.now().strftime(TIME_FORMAT)
         duration = calculate_duration_from_start(active_entry["start_time"])
 
+        start_message_id = active_entry.get("start_message_id")
+        end_message_id = None
+
+        if start_message_id not in (None, "N/A"):
+            try:
+                sent_message = await context.bot.send_message(
+                    chat_id=update.effective_chat.id,
+                    text=f"END ({duration})",
+                    reply_to_message_id=int(start_message_id),
+                )
+                end_message_id = sent_message.message_id
+            except Exception:
+                pass
+
+        active_entry["end_message_id"] = end_message_id
         active_entry["end_time"] = end_time
         active_entry["duration"] = duration
 
@@ -670,24 +694,13 @@ async def end(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 {
                     "type": "end_added",
                     "entry_id": active_entry["entry_id"],
+                    "end_message_id": end_message_id,
                     "end_time": end_time,
                     "duration": duration,
                 },
             )
 
             save_activity_state(state)
-
-        activity_message_id = active_entry.get("message_id")
-
-        if activity_message_id not in (None, "N/A"):
-            try:
-                await context.bot.send_message(
-                    chat_id=update.effective_chat.id,
-                    text=f"END ({duration})",
-                    reply_to_message_id=int(activity_message_id),
-                )
-            except Exception:
-                pass
 
     await delete_command_after_delay(message)
 
@@ -754,8 +767,9 @@ async def store(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "activity": parsed_entry["activity"],
             "details": parsed_entry["extra_details"],
             "full_message": "N/A",
-            "message_id": "N/A",
+            "start_message_id": "N/A",
             "start_time": start_time,
+            "end_message_id": "N/A",
             "end_time": end_time,
             "duration": calculate_store_duration(
                 parsed_entry["start_time"],
@@ -845,7 +859,7 @@ async def add(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "activity": activity,
                 "details": details,
                 "full_message": text,
-                "message_id": target_message.message_id,
+                "start_message_id": target_message.message_id,
                 "start_time": local_time,
             }
 
@@ -880,6 +894,7 @@ async def add(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 ),
             )
 
+            target_entry["end_message_id"] = target_message.message_id
             target_entry["end_time"] = local_time
             target_entry["duration"] = calculate_duration(
                 target_entry["start_time"],
@@ -892,6 +907,7 @@ async def add(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     {
                         "type": "end_added",
                         "entry_id": target_entry["entry_id"],
+                        "end_message_id": target_message.message_id,
                         "end_time": local_time,
                         "duration": target_entry["duration"],
                     },
@@ -954,21 +970,36 @@ async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         entry = find_entry_by_id(entries, action["entry_id"])
 
         if entry is not None:
+            await set_activity_reaction(
+                context,
+                chat_id,
+                entry.get("start_message_id"),
+                react=False,
+            )
             remove_entry_by_identity(entries, entry)
 
     elif action_type == "end_added":
         entry = find_entry_by_id(entries, action["entry_id"])
 
         if entry is not None:
+            entry.pop("end_message_id", None)
             entry.pop("end_time", None)
             entry.pop("duration", None)
+
+            end_message_id = action.get("end_message_id")
+
+            await set_activity_reaction(
+                context,
+                chat_id,
+                end_message_id,
+                react=False,
+            )
 
     chat_state["redo_stack"].append(action)
 
     save_data(data)
     save_activity_state(state)
 
-    await message.set_reaction("⚡")
     await delete_command_after_delay(message)
 
 
@@ -1021,6 +1052,13 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             insert_entry_in_time_order(entries, entry)
             redo_successful = True
 
+            await set_activity_reaction(
+                context,
+                chat_id,
+                entry.get("start_message_id"),
+                react=True,
+            )
+
     elif action_type == "end_added":
         entry = find_entry_by_id(entries, action["entry_id"])
 
@@ -1029,18 +1067,26 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             and "end_time" not in entry
             and "duration" not in entry
         ):
+            end_message_id = action.get("end_message_id")
+
+            entry["end_message_id"] = end_message_id
             entry["end_time"] = action["end_time"]
             entry["duration"] = action["duration"]
+
             redo_successful = True
+
+            await set_activity_reaction(
+                context,
+                chat_id,
+                end_message_id,
+                react=True,
+            )
 
     if redo_successful:
         chat_state["undo_stack"].append(action)
         save_data(data)
 
     save_activity_state(state)
-
-    if redo_successful:
-        await message.set_reaction("⚡")
 
     await delete_command_after_delay(message)
 

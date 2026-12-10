@@ -15,6 +15,7 @@ from commands import (
     save_activity_state,
 )
 
+
 DATA_FILE = "activity_and_details.json"
 
 ENTRY_PATTERN = re.compile(
@@ -120,7 +121,7 @@ async def record_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "activity": activity,
             "details": details,
             "full_message": text,
-            "message_id": update.message.message_id,
+            "start_message_id": update.message.message_id,
             "start_time": datetime.now().strftime(TIME_FORMAT),
         }
     )
@@ -166,13 +167,14 @@ async def record_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
     clear_previous_activity_data(chat_data, chat_state)
 
     for entry in chat_data["entries"]:
-        if entry.get("message_id") != target_message.message_id:
+        if entry.get("start_message_id") != target_message.message_id:
             continue
 
         if "end_time" in entry:
             return
 
         end_time = datetime.now().strftime(TIME_FORMAT)
+        entry["end_message_id"] = update.message.message_id
         entry["end_time"] = end_time
         entry["duration"] = calculate_duration(entry["start_time"], end_time)
 
@@ -184,6 +186,7 @@ async def record_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 {
                     "type": "end_added",
                     "entry_id": entry["entry_id"],
+                    "end_message_id": update.message.message_id,
                     "end_time": end_time,
                     "duration": entry["duration"],
                 },
