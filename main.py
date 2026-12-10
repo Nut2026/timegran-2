@@ -22,7 +22,8 @@ from commands import (
     undo,
     redo,
     add,
-    show
+    show,
+    edit,
 )
 
 
@@ -111,6 +112,10 @@ def main():
     )
     application.add_handler(
         CommandHandler("show", show, filters=authorised_group_filter),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("edit", edit, filters=authorised_group_filter),
         group=-1,
     )
 

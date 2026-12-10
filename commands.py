@@ -909,8 +909,10 @@ async def add(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Undoes the last tracked activity action - either an activity start or an activity END.
-    And moves that action onto the redo stack for unlimited undos and redos.
+    Undoes the last tracked action, either
+    1. an activity start or an activity END
+    2. a full chat-specific JSON replacement via /edit
+    Moves that action onto the redo stack for unlimited undos and redos.
     """
     message = update.effective_message
     chat_id = str(update.effective_chat.id)
@@ -925,6 +927,24 @@ async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     action = undo_stack.pop()
     action_type = action.get("type")
+
+    if action_type == "json_replaced":
+        data = load_data()
+        before = action.get("before")
+
+        if before is None:
+            data.pop(chat_id, None)
+        else:
+            data[chat_id] = before
+
+        save_data(data)
+
+        chat_state["redo_stack"].append(action)
+        save_activity_state(state)
+
+        await message.set_reaction("⚡")
+        await delete_command_after_delay(message)
+        return
 
     data = load_data()
     chat_data = get_chat_data(data, chat_id)
@@ -954,8 +974,8 @@ async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Redoes the most recently undoed activity action, if any.
-    And moves that action back onto the undo stack, allowing unlimited undos and redos.
+    Redoes the most recently undoed activity or /edit action, if any.
+    Moves that action back onto the undo stack, allowing unlimited undos and redos.
     """
     message = update.effective_message
     chat_id = str(update.effective_chat.id)
@@ -970,6 +990,24 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     action = redo_stack.pop()
     action_type = action.get("type")
+
+    if action_type == "json_replaced":
+        after = action.get("after")
+
+        if after is None:
+            await delete_command_after_delay(message)
+            return
+
+        data = load_data()
+        data[chat_id] = after
+        save_data(data)
+
+        chat_state["undo_stack"].append(action)
+        save_activity_state(state)
+
+        await message.set_reaction("⚡")
+        await delete_command_after_delay(message)
+        return
 
     data = load_data()
     chat_data = get_chat_data(data, chat_id)
@@ -1006,6 +1044,7 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await delete_command_after_delay(message)
 
+
 async def show(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Pastes the direct activity_and_details.json content in the chat the command was sent in,
@@ -1031,4 +1070,57 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE):
         parse_mode="HTML",
     )
 
+    await delete_command_after_delay(message)
+
+
+async def edit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    /edit x command. Replaces the current chat's JSON in activity_and_details.json
+    with the supplied JSON (x)
+    """
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+    command_text = message.text or ""
+
+    parts = command_text.split(maxsplit=1)
+    raw_json = parts[1].strip() if len(parts) == 2 else ""
+
+    if not raw_json:
+        await delete_command_after_delay(message)
+        return
+
+    try:
+        parsed = json.loads(raw_json)
+    except (json.JSONDecodeError, TypeError):
+        await delete_command_after_delay(message)
+        return
+
+    if not isinstance(parsed, dict):
+        await delete_command_after_delay(message)
+        return
+
+    if not isinstance(parsed.get("entries"), list):
+        await delete_command_after_delay(message)
+        return
+
+    data = load_data()
+    previous_chat_data = data.get(chat_id)
+    data[chat_id] = parsed
+    save_data(data)
+
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+
+    record_undoable_action(
+        chat_state,
+        {
+            "type": "json_replaced",
+            "before": previous_chat_data,
+            "after": parsed,
+        },
+    )
+
+    save_activity_state(state)
+
+    await message.set_reaction("⚡")
     await delete_command_after_delay(message)
