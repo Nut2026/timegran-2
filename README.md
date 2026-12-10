@@ -14,6 +14,13 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 2. `/summarys` (sends a Summary so far even if you're mid-activity, taking into account the time passed in that mid-activity)
 3. `/store [current_summary]` (where `current_summary`'s your 'Summary so far' without the bot)
 4. `/end` aliased by `/e` and `/c` (the bot replies to your ongoing activity with 'END (duration)')
+5. `/add` (reply to a missed activity with this command; useful when the bot was offline)
+6. `/undo` (does as it says: undoes the last tracked action)
+7. `/redo` (also does as it says: redoes the most recently undone action)
+8. `/show` (outputs that chat's JSON activity raw from `activity_and_details.json`)
+9. `/edit [json]` (replaces that chat's JSON activity in `activity_and_details.json` with your JSON) - be *very* careful! (though, becus of this, /undo is designed to work here too!)
+10. `/set [day] [hours]` (change your daily target hours directly in the chat)
+11. `/last` aliased by `/left` (reports the time in HH:MM you're expected to finish your daily target if you (*finally*) decide to finish it in one go!)
 
 #### aesthetic commands:
 1. `/start` (let the bot let you know that it's ready)
