@@ -127,7 +127,7 @@ def main():
     application.add_handler(
         CommandHandler(
             ["last", "left"],
-            end,
+            last,
             filters=authorised_group_filter,
         ),
         group=-1,
