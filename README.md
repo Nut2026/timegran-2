@@ -3,7 +3,7 @@ meet another Telegram schedule time-tracker granny bot
 
 #### watch the lowkey demo on YT!
 
-[![Timegran's demo](https://i.ytimg.com/vi/mivc30_047M/hqdefault.jpg)](https://youtu.be/mivc30_047M?si=yNsdKXnkIoGRPNR2)
+[![Timegran's v1.1.0 demo](https://i.ytimg.com/vi/LMQchuER-bg/hqdefault.jpg)](https://youtu.be/LMQchuER-bg?si=ecWPmwj1JnXPpspc)
 
 ### what's it used for?
 nagging how much time you've spent within your healthy budget - on a daily basis
