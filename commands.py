@@ -880,6 +880,9 @@ async def add(update: Update, context: ContextTypes.DEFAULT_TYPE):
     state = load_activity_state()
     chat_state = get_chat_state(state, chat_id)
 
+    if is_today(local_time) and any(not is_today(entry.get("start_time", "")) for entry in chat_data["entries"]):
+        clear_previous_activity_data(chat_data, chat_state)
+
     entries = chat_data["entries"]
     action_added = False
 
