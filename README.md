@@ -28,7 +28,7 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 3. `/react` (reply to message a with this for the bot to react to message a with a '⚡' emoji)
 4. `/unreact` (reply to message a with this for the bot to unreact its reaction, if any, from message a)
 
-#### some things that makes it different from other bots
+#### some things that make it different from other bots
 1. it's chat-specific, i.e. logs in one group will not melt into your logs in that other group, great if you have one group for actual logging, and the other for a bunch of trial and errors.
 2. it's considerably strict on casing and spacing. just like grandma, this helps to prevent typos and reinforce perfectly consistent formatting (and consents to much more loopholes - e.g., sending 'Much needed respite !! Minecraft' perfectly evades detection). 
 
