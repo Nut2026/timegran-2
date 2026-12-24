@@ -28,7 +28,7 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 3. `/react` (reply to message a with this for the bot to react to message a with a '⚡' emoji)
 4. `/unreact` (reply to message a with this for the bot to unreact its reaction, if any, from message a)
 
-#### some things that makes it different from other bots
+#### some things that make it different from other bots
 1. it's chat-specific, i.e. logs in one group will not melt into your logs in that other group, great if you have one group for actual logging, and the other for a bunch of trial and errors.
 2. it's considerably strict on casing and spacing. just like grandma, this helps to prevent typos and reinforce perfectly consistent formatting (and consents to much more loopholes - e.g., sending 'Much needed respite !! Minecraft' perfectly evades detection). 
 
@@ -41,7 +41,9 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 
 if you'd like to start an activity but don't like it to be included in your target hours, log the activity in a format other than `activity: details` or `activity - details`. the bot is deliberately space-sensitive, so messages like `activity:details` will do the trick.
 
-3. log your time! reply to the start message with `END (duration)` or use `/end` (or any of its aliases) for the bot to auto-log it for you. 
+3. when you're done with your very own copy of both files (`.env` and `config.json`), run your very own `main.py` to wake your very own bot!
+
+4. and log your time! reply to the start message with `END (duration)` or use `/end` (or any of its aliases) for the bot to auto-log it for you. 
 
 that's basically it! feel free to customise the bot's Summary format or the log message format in `commands.py` and `handlers.py`. feel free to add new fancy commands, too, in `commands.py` - just remember to register it in `main.py`!
 
