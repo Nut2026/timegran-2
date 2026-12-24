@@ -590,6 +590,20 @@ async def set_activity_reaction(context, chat_id, message_id, react):
         pass
 
 
+async def got_it_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Deletes the bot message when 'Got it!' is clicked."""
+    query = update.callback_query
+    if query is None:
+        return
+
+    await query.answer()
+    if query.message is not None:
+        try:
+            await query.message.delete()
+        except Exception:
+            pass
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Supports the standard `/start` command.
@@ -1335,3 +1349,56 @@ async def last(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await delete_command_after_delay(message)
 
+
+async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Accepts [time] as a compulsory parameter, where time can be xh or xh ymin.
+    Sends the time the session ends, plus sends an alert when the time arrives.
+    So you can work in peace 'until' your bot rings.
+    """
+    message = update.effective_message
+    chat_id = update.effective_chat.id
+    target = message.reply_to_message if message else None
+
+    hours = 0
+    minutes = 0
+    valid = bool(context.args)
+
+    for part in context.args or []:
+        token = part.lower()
+        if token.endswith("h") and token[:-1].isdigit():
+            hours = int(token[:-1])
+        elif token.endswith("min") and token[:-3].isdigit():
+            minutes = int(token[:-3])
+        else:
+            valid = False
+            break
+
+    if not valid or target is None or target.date is None or (hours == 0 and minutes == 0):
+        await delete_command_after_delay(message)
+        return
+
+    end_local = target.date.astimezone() + timedelta(hours=hours, minutes=minutes)
+    formatted_time = end_local.strftime("%H:%M")
+    keyboard = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("Got it!", callback_data="u_got_it")]]
+    )
+
+    await context.bot.send_message(
+        chat_id=chat_id,
+        text=f"Your end time is {formatted_time}!",
+        reply_markup=keyboard,
+    )
+
+    if context.job_queue is not None:
+        async def send_alarm(ctx: ContextTypes.DEFAULT_TYPE):
+            await ctx.bot.send_message(
+                chat_id=chat_id,
+                text=f"Your time has arrived!\nEND ({formatted_time})",
+                parse_mode="Markdown",
+                reply_markup=keyboard,
+            )
+
+        context.job_queue.run_once(send_alarm, when=end_local)
+
+    await delete_command_after_delay(message)

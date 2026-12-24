@@ -26,6 +26,7 @@ from commands import (
     edit,
     set_hour,
     last,
+    until,
 )
 
 
@@ -128,6 +129,14 @@ def main():
         CommandHandler(
             ["last", "left"],
             last,
+            filters=authorised_group_filter,
+        ),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler(
+            ["u", "until"],
+            until,
             filters=authorised_group_filter,
         ),
         group=-1,
