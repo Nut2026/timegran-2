@@ -1352,7 +1352,7 @@ async def last(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Accepts [time] as a compulsory parameter, where time can be xh or xh ymin.
+    Accepts [duration] as a compulsory parameter, where time can be xh or xh ymin.
     Sends the time the session ends, plus sends an alert when the time arrives.
     So you can work in peace 'until' your bot rings.
     """

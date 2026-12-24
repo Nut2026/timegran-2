@@ -21,6 +21,7 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 9. `/edit [json]` (replaces that chat's JSON activity in `activity_and_details.json` with your JSON) - be *very* careful! (though, becus of this, /undo is designed to work here too!)
 10. `/set [day] [hours]` (change your daily target hours directly in the chat)
 11. `/last` aliased by `/left` (reports the time in HH:MM you're expected to finish your daily target if you (*finally*) decide to finish it in one go!)
+12. `/until [duration]` aliased by `/u` (reports the time in HH:MM counting from your replied-to message! and so you can work it peace, it also sends a helpful alert when the time arrives)
 
 #### aesthetic commands:
 1. `/start` (let the bot let you know that it's ready)
