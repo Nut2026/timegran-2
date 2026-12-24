@@ -1381,7 +1381,7 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
     end_local = target.date.astimezone() + timedelta(hours=hours, minutes=minutes)
     formatted_time = end_local.strftime("%H:%M")
     keyboard = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Got it!", callback_data="u_got_it")]]
+        [[InlineKeyboardButton("Got it!", callback_data="got_it")]]
     )
 
     await context.bot.send_message(
