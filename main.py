@@ -150,7 +150,7 @@ def main():
         CallbackQueryHandler(
             got_it_callback,
             pattern="^got_it$",
-            filters=authorised_chat_filter,
+            filters=authorised_group_filter,
         ),
         group=-1,
     )
