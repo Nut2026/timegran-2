@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import (
     Application,
+    CallbackQueryHandler,
     CommandHandler,
     MessageHandler,
     filters,
@@ -27,6 +28,7 @@ from commands import (
     set_hour,
     last,
     until,
+    got_it_callback,
 )
 
 
@@ -53,6 +55,7 @@ def main():
     authorised_group_filter = (
         filters.Chat(chat_id=AUTHORISED_CHAT_IDS) & filters.ChatType.GROUPS
     )
+    authorised_chat_filter = filters.Chat(chat_id=AUTHORISED_CHAT_IDS)
 
     # handlers
     application.add_handler(
@@ -138,6 +141,16 @@ def main():
             ["u", "until"],
             until,
             filters=authorised_group_filter,
+        ),
+        group=-1,
+    )
+
+    # for message buttons
+    application.add_handler(
+        CallbackQueryHandler(
+            got_it_callback,
+            pattern="^got_it$",
+            filters=authorised_chat_filter,
         ),
         group=-1,
     )
