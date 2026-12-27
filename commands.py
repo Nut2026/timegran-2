@@ -1046,7 +1046,7 @@ async def add(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def undo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Undoes the last tracked action, either
-    1. an activity start or an activity END
+    1. an activity start or an activity END, as well as scheduled reminders
     2. a full chat-specific JSON replacement via /edit
     Moves that action onto the redo stack for unlimited undos and redos.
     """
@@ -1201,6 +1201,19 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 end_message_id,
                 react=True,
             )
+    
+    elif action_type == "schedule_reminder":
+        job_id = action.get("job_id")
+        if context.job_queue is not None and job_id:
+            for job in context.job_queue.get_jobs_by_name(job_id):
+                job.schedule_removal()
+
+        chat_state["redo_stack"].append(action)
+        save_activity_state(state)
+
+        await message.set_reaction("⚡")
+        await delete_command_after_delay(message)
+        return
 
     if redo_successful:
         chat_state["undo_stack"].append(action)
