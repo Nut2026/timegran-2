@@ -157,7 +157,7 @@ def main():
     application.add_handler(
         CallbackQueryHandler(
             remind_me_callback,
-            pattern=r"^remind_me:\d+:\d+$",
+            pattern=r"^remind_me\|\d+\|\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}$",
         ),
         group=-1,
     )

@@ -595,12 +595,12 @@ def schedule_reminder_job(
     *,
     job_id: str,
     chat_id: int | str,
-    end_time_str: str,
+    reminder_end: str,
     duration: str,
 ) -> None:
     """Job that schedules a reminder job for /until"""
-    end_local = datetime.strptime(end_time_str, TIME_FORMAT).astimezone()
-    formatted_time = end_local.strftime("%H:%M")
+    reminder_end = datetime.strptime(reminder_end, TIME_FORMAT).astimezone()
+    formatted_time = reminder_end.strftime("%H:%M")
 
     got_it_keyboard = InlineKeyboardMarkup(
         [[InlineKeyboardButton("Got it!", callback_data="got_it")]]
@@ -616,7 +616,7 @@ def schedule_reminder_job(
             reply_markup=got_it_keyboard,
         )
 
-    job_queue.run_once(send_reminder, when=end_local, name=job_id)
+    job_queue.run_once(send_reminder, when=reminder_end, name=job_id)
 
 
 async def got_it_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -639,13 +639,13 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if query is None or not query.data:
         return
 
-    parts = query.data.split(":", maxsplit=2)
+    parts = query.data.split("|", maxsplit=2)
     if len(parts) != 3:
         return
 
-    _, end_time, duration = parts
-    end_local = datetime.strptime(end_time, TIME_FORMAT).astimezone()
-    formatted_time = end_local.strftime("%H:%M")
+    _, mins_text, reminder_end = parts
+    duration = format_duration(int(mins_text))
+    formatted_time = datetime.strptime(reminder_end, TIME_FORMAT).strftime("%H:%M")
     chat_id = query.message.chat_id if query.message else update.effective_chat.id
 
     if context.job_queue is not None:
@@ -654,7 +654,7 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
             context.job_queue,
             job_id=job_id,
             chat_id=chat_id,
-            end_time_str=end_time,
+            reminder_end=reminder_end,
             duration=duration,
         )
 
@@ -666,7 +666,7 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
                 "type": "schedule_reminder",
                 "job_id": job_id,
                 "chat_id": chat_id,
-                "end_time": end_time,
+                "end_time": reminder_end,
                 "duration": duration,
             },
         )
@@ -1238,15 +1238,15 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif action_type == "schedule_reminder":
         job_id = action.get("job_id")
         reminder_chat_id = action.get("chat_id", chat_id)
-        end_time_str = action.get("end_time")
+        reminder_end = action.get("end_time")
         duration = action.get("duration")
 
-        if context.job_queue is not None and job_id and end_time_str and duration:
+        if context.job_queue is not None and job_id and reminder_end and duration:
             schedule_reminder_job(
                 context.job_queue,
                 job_id=job_id,
                 chat_id=reminder_chat_id,
-                end_time_str=end_time_str,
+                reminder_end=reminder_end,
                 duration=duration,
             )
             redo_successful = True
@@ -1469,11 +1469,11 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for part in context.args or []:
         token = part.lower()
         if token.endswith("h") and token[:-1].isdigit():
-            hours = int(token[:-1])
+            hours += int(token[:-1])
         elif token.endswith("min") and token[:-3].isdigit():
-            minutes = int(token[:-3])
+            minutes += int(token[:-3])
         elif token.endswith("m") and token[:-1].isdigit():
-            minutes = int(token[:-1])
+            minutes += int(token[:-1])
         else:
             valid = False
             break
@@ -1482,12 +1482,12 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await delete_command_after_delay(message)
         return
 
-    end_local = target.date.astimezone() + timedelta(hours=hours, minutes=minutes)
-    end_time = end_local.strftime(TIME_FORMAT)
-    formatted_time = end_local.strftime("%H:%M")
-    duration = format_duration(hours * 60 + minutes)
+    total_minutes = hours * 60 + minutes
+    end_datetime = target.date.astimezone() + timedelta(minutes=total_minutes)
+    formatted_time = end_datetime.strftime("%H:%M")
+    reminder_end = end_datetime.strftime(TIME_FORMAT)
 
-    callback_payload = f"remind_me:{end_time}:{duration}"
+    callback_payload = f"remind_me|{total_minutes}|{reminder_end}"
     keyboard = InlineKeyboardMarkup(
         [
             [
