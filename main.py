@@ -29,6 +29,7 @@ from commands import (
     last,
     until,
     got_it_callback,
+    remind_me_callback,
 )
 
 
@@ -153,6 +154,14 @@ def main():
         ),
         group=-1,
     )
+    application.add_handler(
+        CallbackQueryHandler(
+            remind_me_callback,
+            pattern=r"^remind_me:\d+$",
+        ),
+        group=-1,
+    )
+
 
     # polling
     application.run_polling(

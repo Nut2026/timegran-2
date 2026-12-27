@@ -604,6 +604,30 @@ async def got_it_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             pass
 
 
+async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Schedules the end-time reminder when 'Remind me' is clicked."""
+    query = update.callback_query
+    if query is None or not query.data:
+        return
+
+    _, raw_ts = query.data.split(":", maxsplit=1)
+    end_local = datetime.fromtimestamp(int(raw_ts)).astimezone()
+    formatted_time = end_local.strftime("%H:%M")
+    chat_id = query.message.chat_id if query.message else update.effective_chat.id
+
+    if context.job_queue is not None:
+        async def send_alarm(ctx: ContextTypes.DEFAULT_TYPE):
+            await ctx.bot.send_message(
+                chat_id=chat_id,
+                text=f"It's {formatted_time}. Your time has arrived!",
+            )
+
+        context.job_queue.run_once(send_alarm, when=end_local)
+        await query.answer(text=f"Reminder set for {formatted_time}.")
+    else:
+        await query.answer(text="JobQueue is not set up.", show_alert=True)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Supports the standard `/start` command.
@@ -1380,8 +1404,14 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     end_local = target.date.astimezone() + timedelta(hours=hours, minutes=minutes)
     formatted_time = end_local.strftime("%H:%M")
+    end_timestamp = int(end_local.timestamp())
     keyboard = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Got it!", callback_data="got_it")]]
+        [
+            [
+                InlineKeyboardButton("Got it!", callback_data="got_it"),
+                InlineKeyboardButton("Remind me", callback_data=f"remind_me:{end_timestamp}",),
+            ]
+        ]
     )
 
     await context.bot.send_message(
@@ -1389,16 +1419,5 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text=f"Your end time is {formatted_time}!",
         reply_markup=keyboard,
     )
-
-    if context.job_queue is not None:
-        async def send_alarm(ctx: ContextTypes.DEFAULT_TYPE):
-            await ctx.bot.send_message(
-                chat_id=chat_id,
-                text=f"Your time has arrived!\nEND ({formatted_time})",
-                parse_mode="Markdown",
-                reply_markup=keyboard,
-            )
-
-        context.job_queue.run_once(send_alarm, when=end_local)
 
     await delete_command_after_delay(message)
