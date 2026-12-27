@@ -1407,6 +1407,8 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
             hours = int(token[:-1])
         elif token.endswith("min") and token[:-3].isdigit():
             minutes = int(token[:-3])
+        elif token.endswith("m") and token[:-1].isdigit():
+            minutes = int(token[:-1])
         else:
             valid = False
             break
