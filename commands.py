@@ -590,6 +590,35 @@ async def set_activity_reaction(context, chat_id, message_id, react):
         pass
 
 
+def schedule_reminder_job(
+    job_queue,
+    *,
+    job_id: str,
+    chat_id: int | str,
+    end_time_str: str,
+    duration: str,
+) -> None:
+    """Job that schedules a reminder job for /until"""
+    end_local = datetime.strptime(end_time_str, TIME_FORMAT).astimezone()
+    formatted_time = end_local.strftime("%H:%M")
+
+    got_it_keyboard = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("Got it!", callback_data="got_it")]]
+    )
+
+    async def send_reminder(ctx: ContextTypes.DEFAULT_TYPE):
+        header = html.escape(f"It's {formatted_time}. Your time has arrived!")
+        mono_end = html.escape(f"END ({duration})")
+        await ctx.bot.send_message(
+            chat_id=chat_id,
+            text=f"{header}\n\n<code>{mono_end}</code>",
+            parse_mode="HTML",
+            reply_markup=got_it_keyboard,
+        )
+
+    job_queue.run_once(send_reminder, when=end_local, name=job_id)
+
+
 async def got_it_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Deletes the bot message when 'Got it!' is clicked."""
     query = update.callback_query
@@ -619,24 +648,15 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     formatted_time = end_local.strftime("%H:%M")
     chat_id = query.message.chat_id if query.message else update.effective_chat.id
 
-    got_it_keyboard = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Got it!", callback_data="got_it")]]
-    )
-
     if context.job_queue is not None:
         job_id = f"reminder_{uuid.uuid4().hex}"
-
-        async def send_reminder(ctx: ContextTypes.DEFAULT_TYPE):
-            header = html.escape(f"It's {formatted_time}. Your time has arrived!")
-            mono_end = html.escape(f"END ({duration})")
-            await ctx.bot.send_message(
-                chat_id=chat_id,
-                text=f"{header}\n\n<code>{mono_end}</code>",
-                parse_mode="HTML",
-                reply_markup=got_it_keyboard,
-            )
-
-        context.job_queue.run_once(send_reminder, when=end_local, name=job_id)
+        schedule_reminder_job(
+            context.job_queue,
+            job_id=job_id,
+            chat_id=chat_id,
+            end_time_str=end_time,
+            duration=duration,
+        )
 
         state = load_activity_state()
         chat_state = get_chat_state(state, chat_id)
@@ -1214,6 +1234,22 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 end_message_id,
                 react=True,
             )
+
+    elif action_type == "schedule_reminder":
+        job_id = action.get("job_id")
+        reminder_chat_id = action.get("chat_id", chat_id)
+        end_time_str = action.get("end_time")
+        duration = action.get("duration")
+
+        if context.job_queue is not None and job_id and end_time_str and duration:
+            schedule_reminder_job(
+                context.job_queue,
+                job_id=job_id,
+                chat_id=reminder_chat_id,
+                end_time_str=end_time_str,
+                duration=duration,
+            )
+            redo_successful = True
 
     if redo_successful:
         chat_state["undo_stack"].append(action)
