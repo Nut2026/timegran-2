@@ -610,9 +610,14 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if query is None or not query.data:
         return
 
-    _, raw_ts = query.data.split(":", maxsplit=1)
+    parts = query.data.split(":")
+    if len(parts) != 4:
+        return
+
+    _, raw_ts, raw_hours, raw_minutes = parts
     end_local = datetime.fromtimestamp(int(raw_ts)).astimezone()
     formatted_time = end_local.strftime("%H:%M")
+    duration = format_duration(int(raw_hours) * 60 + int(raw_minutes))
     chat_id = query.message.chat_id if query.message else update.effective_chat.id
 
     got_it_keyboard = InlineKeyboardMarkup(
@@ -621,9 +626,12 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
     if context.job_queue is not None:
         async def send_reminder(ctx: ContextTypes.DEFAULT_TYPE):
+            header = html.escape(f"It's {formatted_time}. Your time has arrived!")
+            mono_end = html.escape(f"END ({duration})")
             await ctx.bot.send_message(
                 chat_id=chat_id,
-                text=f"It's {formatted_time}. Your time has arrived!",
+                text=f"{header}\n\n<code>{mono_end}</code>",
+                parse_mode="HTML",
                 reply_markup=got_it_keyboard,
             )
 
@@ -1410,11 +1418,13 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
     end_local = target.date.astimezone() + timedelta(hours=hours, minutes=minutes)
     formatted_time = end_local.strftime("%H:%M")
     end_timestamp = int(end_local.timestamp())
+
+    callback_payload = f"remind_me:{end_timestamp}:{hours}:{minutes}"
     keyboard = InlineKeyboardMarkup(
         [
             [
                 InlineKeyboardButton("Got it!", callback_data="got_it"),
-                InlineKeyboardButton("Remind me", callback_data=f"remind_me:{end_timestamp}",),
+                InlineKeyboardButton("Remind me", callback_data=callback_payload),
             ]
         ]
     )
