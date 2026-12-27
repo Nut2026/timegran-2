@@ -645,7 +645,6 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
     _, mins_text, reminder_end = parts
     duration = format_duration(int(mins_text))
-    formatted_time = datetime.strptime(reminder_end, TIME_FORMAT).strftime("%H:%M")
     chat_id = query.message.chat_id if query.message else update.effective_chat.id
 
     if context.job_queue is not None:
@@ -672,9 +671,9 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         )
         save_activity_state(state)
 
-        await query.answer(text=f"Reminder set for {formatted_time}.")
+        await query.answer()
     else:
-        await query.answer(text="JobQueue is not set up.", show_alert=True)
+        await query.answer()
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
