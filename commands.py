@@ -615,14 +615,19 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     formatted_time = end_local.strftime("%H:%M")
     chat_id = query.message.chat_id if query.message else update.effective_chat.id
 
+    got_it_keyboard = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("Got it!", callback_data="got_it")]]
+    )
+
     if context.job_queue is not None:
-        async def send_alarm(ctx: ContextTypes.DEFAULT_TYPE):
+        async def send_reminder(ctx: ContextTypes.DEFAULT_TYPE):
             await ctx.bot.send_message(
                 chat_id=chat_id,
                 text=f"It's {formatted_time}. Your time has arrived!",
+                reply_markup=got_it_keyboard,
             )
 
-        context.job_queue.run_once(send_alarm, when=end_local)
+        context.job_queue.run_once(send_reminder, when=end_local)
         await query.answer(text=f"Reminder set for {formatted_time}.")
     else:
         await query.answer(text="JobQueue is not set up.", show_alert=True)
