@@ -610,14 +610,13 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if query is None or not query.data:
         return
 
-    parts = query.data.split(":")
-    if len(parts) != 4:
+    parts = query.data.split(":", maxsplit=2)
+    if len(parts) != 3:
         return
 
-    _, raw_ts, raw_hours, raw_minutes = parts
-    end_local = datetime.fromtimestamp(int(raw_ts)).astimezone()
+    _, end_time, duration = parts
+    end_local = datetime.strptime(end_time, TIME_FORMAT).astimezone()
     formatted_time = end_local.strftime("%H:%M")
-    duration = format_duration(int(raw_hours) * 60 + int(raw_minutes))
     chat_id = query.message.chat_id if query.message else update.effective_chat.id
 
     got_it_keyboard = InlineKeyboardMarkup(
@@ -625,6 +624,8 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     )
 
     if context.job_queue is not None:
+        job_id = f"reminder_{uuid.uuid4().hex}"
+
         async def send_reminder(ctx: ContextTypes.DEFAULT_TYPE):
             header = html.escape(f"It's {formatted_time}. Your time has arrived!")
             mono_end = html.escape(f"END ({duration})")
@@ -635,7 +636,22 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
                 reply_markup=got_it_keyboard,
             )
 
-        context.job_queue.run_once(send_reminder, when=end_local)
+        context.job_queue.run_once(send_reminder, when=end_local, name=job_id)
+
+        state = load_activity_state()
+        chat_state = get_chat_state(state, chat_id)
+        record_undoable_action(
+            chat_state,
+            {
+                "type": "schedule_reminder",
+                "job_id": job_id,
+                "chat_id": chat_id,
+                "end_time": end_time,
+                "duration": duration,
+            },
+        )
+        save_activity_state(state)
+
         await query.answer(text=f"Reminder set for {formatted_time}.")
     else:
         await query.answer(text="JobQueue is not set up.", show_alert=True)
@@ -1418,10 +1434,11 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     end_local = target.date.astimezone() + timedelta(hours=hours, minutes=minutes)
+    end_time = end_local.strftime(TIME_FORMAT)
     formatted_time = end_local.strftime("%H:%M")
-    end_timestamp = int(end_local.timestamp())
+    duration = format_duration(hours * 60 + minutes)
 
-    callback_payload = f"remind_me:{end_timestamp}:{hours}:{minutes}"
+    callback_payload = f"remind_me:{end_time}:{duration}"
     keyboard = InlineKeyboardMarkup(
         [
             [
