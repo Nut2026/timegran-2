@@ -1513,3 +1513,20 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     await delete_command_after_delay(message)
+
+
+async def clearu(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Clears activity_state.json (undo/redo stack) for that specific chat"""
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+
+    state = load_activity_state()
+    chat_state = state.get(chat_id)
+    contains_data = bool(chat_state and (chat_state.get("undo_stack") or chat_state.get("redo_stack")))
+
+    if contains_data:
+        state[chat_id] = {"undo_stack": [], "redo_stack": []}
+        save_activity_state(state)
+        await message.set_reaction("⚡")
+
+    await delete_command_after_delay(message)

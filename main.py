@@ -28,6 +28,9 @@ from commands import (
     set_hour,
     last,
     until,
+    clearu,
+)
+from commands import (
     got_it_callback,
     remind_me_callback,
 )
@@ -143,6 +146,10 @@ def main():
             until,
             filters=authorised_group_filter,
         ),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("clearu", set_hour, filters=authorised_group_filter),
         group=-1,
     )
 
