@@ -648,7 +648,18 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
 
     _, mins_text, reminder_end = parts
+    try:
+        target_end = datetime.strptime(reminder_end, TIME_FORMAT).astimezone()
+    except ValueError:
+        await query.answer()
+        return
+
+    if target_end <= datetime.now().astimezone():
+        await query.answer()
+        return
+
     duration = format_duration(int(mins_text))
+
     chat_id = query.message.chat_id if query.message else update.effective_chat.id
 
     state = load_activity_state()
@@ -1255,14 +1266,20 @@ async def redo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         duration = action.get("duration")
 
         if context.job_queue is not None and job_id and reminder_end and duration:
-            schedule_reminder_job(
-                context.job_queue,
-                job_id=job_id,
-                chat_id=reminder_chat_id,
-                reminder_end=reminder_end,
-                duration=duration,
-            )
-            redo_successful = True
+            try:
+                target_end = datetime.strptime(reminder_end, TIME_FORMAT).astimezone()
+            except ValueError:
+                target_end = None
+
+            if target_end is not None and target_end > datetime.now().astimezone():
+                schedule_reminder_job(
+                    context.job_queue,
+                    job_id=job_id,
+                    chat_id=reminder_chat_id,
+                    reminder_end=reminder_end,
+                    duration=duration,
+                )
+                redo_successful = True
 
     if redo_successful:
         chat_state["undo_stack"].append(action)
