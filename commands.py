@@ -1482,7 +1482,7 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     total_minutes = hours * 60 + minutes
-    end_datetime = target.date.astimezone() + timedelta(minutes=total_minutes)
+    end_datetime = (target.date.astimezone() + timedelta(minutes=total_minutes)).replace(second=0, microsecond=0)
     formatted_time = end_datetime.strftime("%H:%M")
     reminder_end = end_datetime.strftime(TIME_FORMAT)
 
