@@ -601,6 +601,10 @@ def schedule_reminder_job(
     """Job that schedules a reminder job for /until"""
     reminder_end = datetime.strptime(reminder_end, TIME_FORMAT).astimezone()
     formatted_time = reminder_end.strftime("%H:%M")
+    # for 1h 0min or 2h 0min cases to be sent(/copied - mono's great for copying in Telegram) as 1h, 2h, etc.
+    # a Python ><=3.9 compatible version:
+    if duration.endswith(" 0min"):
+        duration = duration[:-5]
 
     got_it_keyboard = InlineKeyboardMarkup(
         [[InlineKeyboardButton("Got it!", callback_data="got_it")]]
