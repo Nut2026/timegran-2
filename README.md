@@ -21,7 +21,11 @@ nagging how much time you've spent within your healthy budget - on a daily basis
 9. `/edit [json]` (replaces that chat's JSON activity in `activity_and_details.json` with your JSON) - be *very* careful! (though, becus of this, /undo is designed to work here too!)
 10. `/set [day] [hours]` (change your daily target hours directly in the chat)
 11. `/last` aliased by `/left` (reports the time in HH:MM you're expected to finish your daily target if you (*finally*) decide to finish it in one go!)
+
+**new**
 12. `/until [duration]` aliased by `/u` (reports the time in HH:MM of your duration plus your replied-to-message's timestamp. with an option to send a helpful alert when it arrives. so you can work in peace!)
+13. `/cleara` (clears all entries in `activity_and_details.json` for that specific chat - be *VERY* careful: it really is all. **ALL** of them!)
+14. `/clearu` (clears all content in `activity_state.json` - which houses all your undo/redo data - for that specific chat)
 
 #### aesthetic commands:
 1. `/start` (let the bot let you know that it's ready)
