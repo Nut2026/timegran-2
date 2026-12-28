@@ -657,8 +657,6 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     )
     if already_in_state:
         await query.answer()
-        if query.message is not None:
-            await query.message.delete()
         return
 
     if context.job_queue is not None:
@@ -684,8 +682,6 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         save_activity_state(state)
 
         await query.answer()
-        if query.message is not None:
-            await query.message.delete()
     else:
         await query.answer()
 
