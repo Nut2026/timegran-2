@@ -611,7 +611,7 @@ def schedule_reminder_job(
         mono_end = html.escape(f"END ({duration})")
         await ctx.bot.send_message(
             chat_id=chat_id,
-            text=f"{header}\n\n<code>{mono_end}</code>",
+            text=f"{header}\n<code>{mono_end}</code>",
             parse_mode="HTML",
             reply_markup=got_it_keyboard,
         )
