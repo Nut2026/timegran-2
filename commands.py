@@ -647,6 +647,20 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     duration = format_duration(int(mins_text))
     chat_id = query.message.chat_id if query.message else update.effective_chat.id
 
+    state = load_activity_state()
+    chat_state = get_chat_state(state, chat_id)
+
+    already_in_state = any(
+        entry.get("type") == "schedule_reminder"
+        and entry.get("end_time") == reminder_end
+        for entry in chat_state.get("undo_stack", [])
+    )
+    if already_in_state:
+        await query.answer()
+        if query.message is not None:
+            await query.message.delete()
+        return
+
     if context.job_queue is not None:
         job_id = f"reminder_{uuid.uuid4().hex}"
         schedule_reminder_job(
@@ -657,8 +671,6 @@ async def remind_me_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
             duration=duration,
         )
 
-        state = load_activity_state()
-        chat_state = get_chat_state(state, chat_id)
         record_undoable_action(
             chat_state,
             {
