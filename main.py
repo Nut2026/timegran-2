@@ -29,6 +29,7 @@ from commands import (
     last,
     until,
     clearu,
+    cleara,
 )
 from commands import (
     got_it_callback,
@@ -146,6 +147,10 @@ def main():
             until,
             filters=authorised_group_filter,
         ),
+        group=-1,
+    )
+    application.add_handler(
+        CommandHandler("cleara", set_hour, filters=authorised_group_filter),
         group=-1,
     )
     application.add_handler(

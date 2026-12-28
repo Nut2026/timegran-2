@@ -1515,6 +1515,23 @@ async def until(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await delete_command_after_delay(message)
 
 
+async def cleara(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Clears activity_and_details.json entries for that specific chat"""
+    message = update.effective_message
+    chat_id = str(update.effective_chat.id)
+
+    data = load_data()
+    chat_data = data.get(chat_id)
+    contains_entries = bool(chat_data and chat_data.get("entries"))
+
+    if contains_entries:
+        data[chat_id] = {"entries": []}
+        save_data(data)
+        await message.set_reaction("⚡")
+
+    await delete_command_after_delay(message)
+
+
 async def clearu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Clears activity_state.json (undo/redo stack) for that specific chat"""
     message = update.effective_message
